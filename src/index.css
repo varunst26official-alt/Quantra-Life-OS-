@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  html, body, #root {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #fbf9f5; /* Warm Sandal / Ivory Off-White */
+    color: #0f172a;           /* Deep Crisp Slate 900 for high readability */
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Improved readable headings with balanced line wrapping */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Outfit', var(--font-sans);
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  /* Global touch responsiveness: eliminate 300ms double-tap delay on mobile */
+  button, a, select, textarea, [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Range sliders: Lock touch-action to prevent page scroll gesture conflict */
+  input[type="range"] {
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Enlarge range slider thumb for mobile touchscreen ergonomics */
+  input[type="range"]::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    touch-action: none;
+    cursor: grab;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:active {
+    transform: scale(1.18);
+    cursor: grabbing;
+  }
+}
+
+/* Tabular figures for precision financial, calorie, and telemetry displays */
+.tabular-nums, .font-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Overscroll containment for modals, drawers, and bottom sheets */
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+/* Safe area padding utilities for notches and modern mobile home bars */
+.pt-safe-top {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.pb-safe-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* Animations for Magic UI / Aceternity components */
+@keyframes border-beam {
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+.animate-border-beam {
+  animation: border-beam var(--duration, 12s) infinite linear;
+}
+
+@keyframes spin-around {
+  0% {
+    transform: translateZ(0) rotate(0);
+  }
+  100% {
+    transform: translateZ(0) rotate(360deg);
+  }
+}
+
+.animate-spin-around {
+  animation: spin-around var(--speed, 3s) infinite linear;
+}
+
+/* Accessibility: respect user prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Smooth custom transitions */
+.smooth-hover {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.smooth-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(158, 120, 62, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+
+/* Custom Minimalist Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f4eee3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #dcd0bc;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c7b599;
+}
+
+/* Mobile bottom nav clearance */
+:root {
+  --tab-bar-height: 56px;
+}
+
+.pb-safe-area {
+  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+}
