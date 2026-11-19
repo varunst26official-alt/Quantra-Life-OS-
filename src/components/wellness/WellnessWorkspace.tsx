@@ -3,6 +3,7 @@ import { useLifeOSStore } from '@/stores/lifeosStore';
 import { SectionHero } from '@/components/layout/SectionHero';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
+import { InteractiveWorkoutDrawer } from '@/components/wellness/InteractiveWorkoutDrawer';
 import {
   Heart,
   Activity,
@@ -329,6 +330,7 @@ export const WellnessWorkspace: React.FC = () => {
 
   // Custom / Prescribed Exercise Override Name (when loaded from Today's Plan)
   const [customExerciseName, setCustomExerciseName] = useState<string | null>(null);
+  const [activeDrawerExercise, setActiveDrawerExercise] = useState<ExerciseItem | null>(null);
 
   // Selected Day for Weekly Workout Plan Viewer (defaults to Today)
   const todayDayIndex = new Date().getDay();
@@ -616,6 +618,59 @@ export const WellnessWorkspace: React.FC = () => {
     setLiveSets([]);
     setWorkoutNotes('');
     showToast('🎉 Workout session saved to history and database!');
+  };
+
+  const handleDrawerCompleteStrength = (payload: {
+    exercise: ExerciseItem;
+    muscleGroup: string;
+    sets: Array<{ setNumber: number; weightKg: number; reps: number }>;
+  }) => {
+    const effectiveId = `prescribed_${payload.exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    recordWorkoutSession({
+      splitName: payload.exercise.name,
+      durationMinutes: Math.max(5, payload.sets.length * 4),
+      notes: `${payload.sets.length} sets completed via Interactive Workout Drawer`,
+      sets: payload.sets.map((s) => ({
+        exerciseId: effectiveId,
+        exerciseName: payload.exercise.name,
+        muscleGroup: payload.muscleGroup,
+        setNumber: s.setNumber,
+        weightKg: s.weightKg,
+        reps: s.reps,
+        rpe: 8,
+      })),
+    });
+    setActiveDrawerExercise(null);
+    showToast(`🎉 Completed & logged "${payload.exercise.name}" (${payload.sets.length} sets)!`);
+  };
+
+  const handleDrawerCompleteCardio = (payload: {
+    exercise: ExerciseItem;
+    durationMinutes: number;
+    elapsedSeconds: number;
+  }) => {
+    const effectiveId = `cardio_${payload.exercise.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    recordWorkoutSession({
+      splitName: `Cardio: ${payload.exercise.name}`,
+      durationMinutes: payload.durationMinutes,
+      notes:
+        payload.elapsedSeconds > 0
+          ? `Timed session (${Math.floor(payload.elapsedSeconds / 60)}m ${payload.elapsedSeconds % 60}s)`
+          : `Prescribed cardio session (${payload.exercise.reps})`,
+      sets: [
+        {
+          exerciseId: effectiveId,
+          exerciseName: payload.exercise.name,
+          muscleGroup: 'Cardio',
+          setNumber: 1,
+          weightKg: 0,
+          reps: payload.durationMinutes,
+          rpe: 7,
+        },
+      ],
+    });
+    setActiveDrawerExercise(null);
+    showToast(`🔥 Logged cardio "${payload.exercise.name}" (${payload.durationMinutes} min)!`);
   };
 
   // Phase 3: Add Meal Handler
@@ -1235,7 +1290,17 @@ export const WellnessWorkspace: React.FC = () => {
                   return (
                     <div
                       key={idx}
-                      className="p-3 rounded-2xl bg-white border border-[#e4e9f1] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                      data-testid={`todays-workout-item-${idx}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveDrawerExercise(ex)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveDrawerExercise(ex);
+                        }
+                      }}
+                      className="p-3 rounded-2xl bg-white border border-[#e4e9f1] hover:border-[#d45b73]/50 hover:shadow-sm transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <ExerciseDemoVisual
@@ -1264,14 +1329,20 @@ export const WellnessWorkspace: React.FC = () => {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleLoadExerciseIntoLogger(ex)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleLoadExerciseIntoLogger(ex);
+                          }}
                           className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-all"
                         >
                           Load into Logger
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleQuickLogPrescribedSet(ex)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleQuickLogPrescribedSet(ex);
+                          }}
                           className="px-2.5 py-1.5 rounded-xl bg-[#d45b73] hover:bg-[#b8485e] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all shadow-xs"
                         >
                           <Plus className="w-3 h-3" />
@@ -1682,16 +1753,24 @@ export const WellnessWorkspace: React.FC = () => {
                 {workoutSessions.map((session) => (
                   <div
                     key={session.id}
+                    data-testid={`logged-workout-card-${session.id}`}
                     className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-800">{session.splitName}</span>
                       <button
-                        onClick={() => deleteWorkoutSession(session.id)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                        title="Delete session"
+                        type="button"
+                        data-testid={`remove-workout-${session.id}`}
+                        aria-label={`Remove ${session.splitName}`}
+                        onClick={() => {
+                          deleteWorkoutSession(session.id);
+                          showToast(`Removed "${session.splitName}" from workout history.`);
+                        }}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                        title="Remove logged workout"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
                       </button>
                     </div>
 
@@ -1976,6 +2055,20 @@ export const WellnessWorkspace: React.FC = () => {
           </section>
         </div>
       )}
+
+      {/* Interactive Workout Drawer (Strength Set Cards + Rest Timer / Cardio Timer) */}
+      <InteractiveWorkoutDrawer
+        exercise={activeDrawerExercise}
+        muscleGroup={
+          activeDrawerExercise
+            ? matchCatalogExercise(activeDrawerExercise.name).muscleGroup
+            : 'Full Body'
+        }
+        defaultWeightKg={currentWeight}
+        onClose={() => setActiveDrawerExercise(null)}
+        onCompleteStrength={handleDrawerCompleteStrength}
+        onCompleteCardio={handleDrawerCompleteCardio}
+      />
     </div>
   );
 };

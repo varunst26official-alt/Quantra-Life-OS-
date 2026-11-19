@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { playTimerEndBeep } from '@/utils/soundEffects';
 
 export interface ActiveTimerInstance {
   id: number;
@@ -160,6 +161,7 @@ if (typeof window !== 'undefined') {
         if (remaining <= 0) {
           timer.isRunning = false;
           clearTimerNotifications(id);
+          playTimerEndBeep();
           timer.onComplete?.();
           activeTimers.delete(id);
         }
@@ -184,6 +186,7 @@ if (typeof window !== 'undefined') {
           if (remaining <= 0) {
             timer.isRunning = false;
             clearTimerNotifications(id);
+            playTimerEndBeep();
             timer.onComplete?.();
             activeTimers.delete(id);
           }

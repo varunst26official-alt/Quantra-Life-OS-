@@ -443,9 +443,17 @@ export const useLifeOSStore = create<LifeOSState>()(
       },
 
       deleteWorkoutSession: (id) => {
-        set((state) => ({
-          workoutSessions: state.workoutSessions.filter((w) => w.id !== id),
-        }));
+        set((state) => {
+          const target = state.workoutSessions.find((w) => w.id === id);
+          const minutesToSubtract = target ? target.durationMinutes : 0;
+          return {
+            workoutSessions: state.workoutSessions.filter((w) => w.id !== id),
+            wellness: {
+              ...state.wellness,
+              workoutMinutesLogged: Math.max(0, state.wellness.workoutMinutesLogged - minutesToSubtract),
+            },
+          };
+        });
         api.lifeos.deleteWorkoutSession(id).catch(() => {});
       },
 

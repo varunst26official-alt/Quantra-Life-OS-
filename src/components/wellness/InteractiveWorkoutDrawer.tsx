@@ -1,0 +1,557 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Dumbbell,
+  FastForward,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Timer,
+  Zap,
+} from 'lucide-react';
+import { BottomSheetDrawer } from '@/components/ui/BottomSheetDrawer';
+import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
+import { ExerciseItem } from '@/services/adaptiveLifeEngine';
+import { playTimerEndBeep } from '@/utils/soundEffects';
+
+export interface DrawerSetEntry {
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  done: boolean;
+}
+
+export interface InteractiveWorkoutDrawerProps {
+  exercise: ExerciseItem | null;
+  muscleGroup: string;
+  defaultWeightKg?: number;
+  onClose: () => void;
+  onCompleteStrength: (payload: {
+    exercise: ExerciseItem;
+    muscleGroup: string;
+    sets: Array<{ setNumber: number; weightKg: number; reps: number }>;
+  }) => void;
+  onCompleteCardio: (payload: {
+    exercise: ExerciseItem;
+    durationMinutes: number;
+    elapsedSeconds: number;
+  }) => void;
+}
+
+export function isCardioExercise(ex: ExerciseItem): boolean {
+  const n = ex.name.toLowerCase();
+  if (
+    n.includes('lunge') ||
+    n.includes('squat') ||
+    n.includes('press') ||
+    n.includes('deadlift') ||
+    n.includes('curl')
+  ) {
+    return false;
+  }
+  const cardioKeywords = [
+    'bike',
+    'cycling',
+    'walking',
+    'treadmill',
+    'running',
+    'jog',
+    'rowing machine',
+    'air-bike',
+    'swimming',
+    'swim',
+    'hiit',
+    'boxing',
+    'sprint',
+    'jumping jack',
+    'jump rope',
+    'mountain climber',
+    'recovery spin',
+    'endurance ride',
+  ];
+  return cardioKeywords.some((kw) => n.includes(kw));
+}
+
+function parseSetCount(ex: ExerciseItem): number {
+  if (Number.isFinite(ex.sets) && ex.sets > 0) {
+    return Math.min(12, Math.max(1, Math.round(ex.sets)));
+  }
+  return 3;
+}
+
+function parseDefaultReps(repsStr: string): number {
+  const match = repsStr.match(/(\d+)/);
+  return match ? Math.max(1, Number(match[1])) : 10;
+}
+
+function parsePrescribedMinutes(repsStr: string): number {
+  const match = repsStr.match(/(\d+)/);
+  return match ? Math.max(1, Number(match[1])) : 20;
+}
+
+function formatMMSS(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> = ({
+  exercise,
+  muscleGroup,
+  defaultWeightKg = 20,
+  onClose,
+  onCompleteStrength,
+  onCompleteCardio,
+}) => {
+  const isCardio = exercise ? isCardioExercise(exercise) : false;
+
+  // Cardio timer state
+  const [cardioSeconds, setCardioSeconds] = useState(0);
+  const [isCardioRunning, setIsCardioRunning] = useState(false);
+
+  // Strength set cards state
+  const [sets, setSets] = useState<DrawerSetEntry[]>([]);
+
+  // In-drawer Rest Timer state
+  const [restSeconds, setRestSeconds] = useState<number | null>(null);
+  const [isRestRunning, setIsRestRunning] = useState(false);
+  const [restPreset, setRestPreset] = useState<number>(90);
+
+  // Reset drawer state whenever a new exercise is opened
+  useEffect(() => {
+    if (!exercise) return;
+    setCardioSeconds(0);
+    setIsCardioRunning(false);
+    setRestSeconds(null);
+    setIsRestRunning(false);
+
+    const initialRest = exercise.restSec > 0 ? exercise.restSec : 90;
+    setRestPreset(initialRest);
+
+    const count = parseSetCount(exercise);
+    const defaultReps = parseDefaultReps(exercise.reps);
+    const n = exercise.name.toLowerCase();
+    const isBodyweight =
+      n.includes('plank') ||
+      n.includes('push-up') ||
+      n.includes('pushup') ||
+      n.includes('bodyweight') ||
+      n.includes('hollow') ||
+      n.includes('deadbug') ||
+      n.includes('superman') ||
+      n.includes('stretch') ||
+      n.includes('mobility');
+    const weight = isBodyweight ? 0 : defaultWeightKg;
+
+    setSets(
+      Array.from({ length: count }, (_, idx) => ({
+        setNumber: idx + 1,
+        weightKg: weight,
+        reps: defaultReps,
+        done: false,
+      }))
+    );
+  }, [exercise, defaultWeightKg]);
+
+  // Cardio timer interval
+  useEffect(() => {
+    if (!isCardioRunning) return;
+    const id = window.setInterval(() => {
+      setCardioSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isCardioRunning]);
+
+  // In-drawer rest timer interval
+  useEffect(() => {
+    if (!isRestRunning) return;
+    const id = window.setInterval(() => {
+      setRestSeconds((prev) => {
+        if (prev === null || prev <= 1) {
+          setIsRestRunning(false);
+          playTimerEndBeep();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isRestRunning]);
+
+  if (!exercise) return null;
+
+  const completedSetsCount = sets.filter((s) => s.done).length;
+  const allSetsDone = sets.length > 0 && completedSetsCount === sets.length;
+
+  const startRestCountdown = (seconds: number) => {
+    setRestPreset(seconds);
+    setRestSeconds(seconds);
+    setIsRestRunning(true);
+  };
+
+  const handleUpdateSetField = (
+    setNumber: number,
+    field: 'weightKg' | 'reps',
+    value: number
+  ) => {
+    setSets((prev) =>
+      prev.map((s) =>
+        s.setNumber === setNumber
+          ? { ...s, [field]: Number.isFinite(value) ? Math.max(0, value) : 0 }
+          : s
+      )
+    );
+  };
+
+  const handleLogSet = (setNumber: number) => {
+    setSets((prev) =>
+      prev.map((s) => (s.setNumber === setNumber ? { ...s, done: true } : s))
+    );
+    const defaultDuration = exercise.restSec > 0 ? exercise.restSec : restPreset || 90;
+    startRestCountdown(defaultDuration);
+  };
+
+  const handleCompleteCardioClick = () => {
+    setIsCardioRunning(false);
+    const durationMinutes =
+      cardioSeconds > 0
+        ? Math.max(1, Math.ceil(cardioSeconds / 60))
+        : parsePrescribedMinutes(exercise.reps);
+    onCompleteCardio({
+      exercise,
+      durationMinutes,
+      elapsedSeconds: cardioSeconds,
+    });
+  };
+
+  const handleCompleteStrengthClick = () => {
+    if (!allSetsDone) return;
+    setIsRestRunning(false);
+    onCompleteStrength({
+      exercise,
+      muscleGroup,
+      sets: sets.map((s) => ({
+        setNumber: s.setNumber,
+        weightKg: s.weightKg,
+        reps: Math.max(1, s.reps),
+      })),
+    });
+  };
+
+  const footerContent = isCardio ? (
+    <div className="flex items-center justify-between gap-3">
+      <div className="text-xs text-[#6f7c91] font-semibold">
+        {cardioSeconds > 0
+          ? `Elapsed: ${formatMMSS(cardioSeconds)}`
+          : `Target: ${exercise.reps}`}
+      </div>
+      <button
+        type="button"
+        data-testid="complete-cardio-btn"
+        onClick={handleCompleteCardioClick}
+        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+      >
+        <CheckCircle2 className="w-4 h-4" />
+        <span>Complete &amp; Log Cardio</span>
+      </button>
+    </div>
+  ) : (
+    <div className="flex items-center justify-between gap-3">
+      <div className="text-xs font-bold text-[#6f7c91]" data-testid="sets-progress-text">
+        {completedSetsCount} / {sets.length} sets logged
+      </div>
+      <button
+        type="button"
+        data-testid="complete-workout-btn"
+        disabled={!allSetsDone}
+        onClick={handleCompleteStrengthClick}
+        className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition-all ${
+          allSetsDone
+            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer'
+            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+        }`}
+      >
+        <CheckCircle2 className="w-4 h-4" />
+        <span>Complete Workout</span>
+      </button>
+    </div>
+  );
+
+  return (
+    <BottomSheetDrawer
+      isOpen={Boolean(exercise)}
+      onClose={onClose}
+      modalId="interactive-workout-drawer"
+      dataTestId="interactive-workout-drawer"
+      title={exercise.name}
+      subtitle={`${exercise.sets} × ${exercise.reps}${exercise.rpe ? ` · ${exercise.rpe}` : ''}`}
+      icon={isCardio ? <Zap className="w-5 h-5" /> : <Dumbbell className="w-5 h-5" />}
+      badge={
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+            isCardio
+              ? 'bg-amber-100 text-amber-800'
+              : 'bg-rose-100 text-[#d45b73]'
+          }`}
+        >
+          {isCardio ? 'Cardio' : muscleGroup}
+        </span>
+      }
+      footer={footerContent}
+      maxWidth="max-w-xl"
+    >
+      {/* Exercise Visual & Form Cues */}
+      <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e0d1]">
+        <ExerciseDemoVisual
+          exerciseName={exercise.name}
+          size="lg"
+          cues={exercise.notes ? [exercise.notes] : undefined}
+        />
+        <div className="space-y-1.5 text-center sm:text-left min-w-0">
+          <div className="text-xs font-extrabold text-[#243047]">
+            Prescribed: {exercise.sets} × {exercise.reps}
+          </div>
+          {exercise.restSec > 0 && (
+            <div className="text-[11px] font-semibold text-[#6f7c91]">
+              Recommended rest: {exercise.restSec}s · {exercise.rpe}
+            </div>
+          )}
+          {exercise.notes && (
+            <p className="text-xs text-slate-600 leading-relaxed">{exercise.notes}</p>
+          )}
+        </div>
+      </div>
+
+      {/* BRANCH 1: CARDIO TIMER */}
+      {isCardio ? (
+        <div
+          data-testid="cardio-timer-panel"
+          className="p-5 rounded-2xl bg-gradient-to-br from-[#17365d] to-[#244a7a] text-white space-y-4 shadow-sm"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-sky-200 flex items-center gap-1.5">
+              <Timer className="w-4 h-4" />
+              Live Cardio Timer
+            </span>
+            <span className="text-[11px] font-semibold text-sky-100">
+              Target: {exercise.reps}
+            </span>
+          </div>
+
+          <div
+            data-testid="cardio-timer-display"
+            className="text-4xl sm:text-5xl font-mono font-black text-center tracking-tight py-2"
+          >
+            {formatMMSS(cardioSeconds)}
+          </div>
+
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              data-testid="cardio-timer-toggle"
+              onClick={() => setIsCardioRunning((prev) => !prev)}
+              className="px-5 py-2.5 rounded-xl bg-white text-[#17365d] hover:bg-sky-50 text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
+            >
+              {isCardioRunning ? (
+                <>
+                  <Pause className="w-4 h-4" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4" />
+                  <span>{cardioSeconds > 0 ? 'Resume' : 'Start'}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="cardio-timer-reset"
+              onClick={() => {
+                setIsCardioRunning(false);
+                setCardioSeconds(0);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* BRANCH 2: STRENGTH SET CARDS + IN-DRAWER REST TIMER */
+        <div className="space-y-4">
+          {/* In-Drawer Rest Timer */}
+          <div
+            data-testid="drawer-rest-timer"
+            className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Timer className="w-4 h-4 text-[#d45b73]" />
+                <span className="text-xs font-extrabold text-[#243047]">Rest Timer</span>
+                <span
+                  data-testid="drawer-rest-timer-display"
+                  className={`px-2.5 py-0.5 rounded-full font-mono text-xs font-black ${
+                    isRestRunning
+                      ? 'bg-[#d45b73] text-white'
+                      : restSeconds === 0
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {restSeconds !== null ? formatMMSS(restSeconds) : formatMMSS(restPreset)}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {[60, 90, 120].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    data-testid={`rest-preset-${sec}`}
+                    onClick={() => startRestCountdown(sec)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                      restPreset === sec && isRestRunning
+                        ? 'bg-[#17365d] text-white'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  data-testid="rest-add-15"
+                  onClick={() => {
+                    setRestSeconds((prev) => (prev !== null ? prev + 15 : restPreset + 15));
+                    setIsRestRunning(true);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-0.5 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>15s</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="rest-skip-btn"
+                  onClick={() => {
+                    setIsRestRunning(false);
+                    setRestSeconds(null);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-[11px] font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+                >
+                  <FastForward className="w-3 h-3" />
+                  <span>Skip</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Individual Set Cards */}
+          <div className="space-y-2.5" data-testid="drawer-set-cards">
+            {sets.map((setItem) => (
+              <div
+                key={setItem.setNumber}
+                data-testid={`drawer-set-card-${setItem.setNumber}`}
+                className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  setItem.done
+                    ? 'bg-emerald-50/70 border-emerald-200'
+                    : 'bg-white border-[#e4e9f1]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold ${
+                      setItem.done
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-[#243047]'
+                    }`}
+                  >
+                    {setItem.done ? <Check className="w-3.5 h-3.5" /> : setItem.setNumber}
+                  </span>
+                  <span className="text-xs font-extrabold text-[#243047]">
+                    Set {setItem.setNumber}
+                  </span>
+                  {setItem.done && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                      Logged
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <label className="flex items-center gap-1 text-[11px] font-semibold text-[#6f7c91]">
+                    <span>kg</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      aria-label={`Set ${setItem.setNumber} weight kg`}
+                      data-testid={`set-${setItem.setNumber}-weight`}
+                      value={setItem.weightKg}
+                      onChange={(e) =>
+                        handleUpdateSetField(
+                          setItem.setNumber,
+                          'weightKg',
+                          Number(e.target.value)
+                        )
+                      }
+                      className="w-16 px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#243047] text-center focus:outline-none focus:ring-2 focus:ring-[#d45b73]/30"
+                    />
+                  </label>
+
+                  <label className="flex items-center gap-1 text-[11px] font-semibold text-[#6f7c91]">
+                    <span>reps</span>
+                    <input
+                      type="number"
+                      min={1}
+                      aria-label={`Set ${setItem.setNumber} reps`}
+                      data-testid={`set-${setItem.setNumber}-reps`}
+                      value={setItem.reps}
+                      onChange={(e) =>
+                        handleUpdateSetField(
+                          setItem.setNumber,
+                          'reps',
+                          Number(e.target.value)
+                        )
+                      }
+                      className="w-16 px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#243047] text-center focus:outline-none focus:ring-2 focus:ring-[#d45b73]/30"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    data-testid={`log-set-${setItem.setNumber}-btn`}
+                    onClick={() => handleLogSet(setItem.setNumber)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition-all shrink-0 ${
+                      setItem.done
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-[#d45b73] hover:bg-[#b8485e] text-white shadow-xs'
+                    }`}
+                  >
+                    {setItem.done ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        <span>Done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3 h-3" />
+                        <span>Log Set</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </BottomSheetDrawer>
+  );
+};
