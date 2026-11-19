@@ -286,7 +286,6 @@ export const WellnessWorkspace: React.FC = () => {
     updateBodyMetrics,
     logWater,
     resetWater,
-    logWorkoutMinutes,
     logCalories,
     updateWorkoutPreferences,
     workoutSessions,
@@ -1242,8 +1241,21 @@ export const WellnessWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    logWorkoutMinutes(activePlanRoutine.durationMin);
-                    showToast(`💪 Completed ${activePlanRoutine.durationMin} min workout!`);
+                    recordWorkoutSession({
+                      splitName: activePlanRoutine.focusTitle,
+                      durationMinutes: activePlanRoutine.durationMin,
+                      notes: `Full prescribed session (${activePlanRoutine.dayName})`,
+                      sets: activePlanRoutine.exercises.map((ex, idx) => ({
+                        exerciseId: `prescribed_${ex.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+                        exerciseName: ex.name,
+                        muscleGroup: matchCatalogExercise(ex.name).muscleGroup,
+                        setNumber: idx + 1,
+                        weightKg: 0,
+                        reps: parseNumericReps(ex.reps),
+                        rpe: 8,
+                      })),
+                    });
+                    showToast(`💪 Completed & logged ${activePlanRoutine.durationMin} min workout!`);
                   }}
                   className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
                 >
@@ -1361,13 +1373,73 @@ export const WellnessWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    logWorkoutMinutes(20);
+                    recordWorkoutSession({
+                      splitName: 'Active Recovery & Mobility',
+                      durationMinutes: 20,
+                      notes: 'Light walking, gentle stretching, or easy bike flush',
+                      sets: [
+                        {
+                          exerciseId: 'active_recovery',
+                          exerciseName: 'Active Recovery & Mobility',
+                          muscleGroup: 'Cardio',
+                          setNumber: 1,
+                          weightKg: 0,
+                          reps: 20,
+                          rpe: 5,
+                        },
+                      ],
+                    });
                     showToast('Logged 20 min Active Recovery!');
                   }}
                   className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer shrink-0"
                 >
                   Log 20m Recovery
                 </button>
+              </div>
+            )}
+
+            {/* Logged Workouts Summary right inside Today's Workout Card for quick Remove */}
+            {workoutSessions.length > 0 && (
+              <div
+                data-testid="todays-logged-workouts-strip"
+                className="pt-3 border-t border-[#d45b73]/15 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Logged Workouts ({workoutSessions.length})
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {workoutSessions.slice(0, 5).map((session) => (
+                    <div
+                      key={session.id}
+                      className="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-800 truncate">
+                          {session.splitName}
+                        </div>
+                        <div className="text-[11px] text-[#6f7c91]">
+                          {session.date} · {session.durationMinutes} min · {session.totalSets} sets
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`today-remove-workout-${session.id}`}
+                        aria-label={`Remove ${session.splitName}`}
+                        onClick={() => {
+                          deleteWorkoutSession(session.id);
+                          showToast(`Removed "${session.splitName}" from logged workouts.`);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>

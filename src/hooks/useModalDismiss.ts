@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { registerModal } from '@/services/modalBackHandler';
 
 /**
@@ -14,26 +14,26 @@ export function useModalDismiss(
   modalId?: string,
   options?: { preventUrlPush?: boolean }
 ) {
-  // Register with modal back system and URL hash
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Register with modal back system and URL hash (stable across onClose re-renders)
   useEffect(() => {
     if (!isOpen) return;
     const id = modalId || 'modal';
-    const unregister = registerModal(id, onClose, options);
+    const unregister = registerModal(id, () => onCloseRef.current(), options);
     return () => {
       unregister();
     };
-  }, [isOpen, onClose, modalId, options?.preventUrlPush]);
+  }, [isOpen, modalId, options?.preventUrlPush]);
 
   // Escape key handler
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    },
-    [onClose]
-  );
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onCloseRef.current();
+    }
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;

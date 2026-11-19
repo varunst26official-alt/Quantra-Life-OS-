@@ -14,7 +14,7 @@ import {
 import { BottomSheetDrawer } from '@/components/ui/BottomSheetDrawer';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { ExerciseItem } from '@/services/adaptiveLifeEngine';
-import { playTimerEndBeep } from '@/utils/soundEffects';
+import { backgroundTimerManager } from '@/services/backgroundTimerService';
 
 export interface DrawerSetEntry {
   setNumber: number;
@@ -123,6 +123,8 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
   // Reset drawer state whenever a new exercise is opened
   useEffect(() => {
     if (!exercise) return;
+    backgroundTimerManager.stopTimer(2001);
+    backgroundTimerManager.stopTimer(2002);
     setCardioSeconds(0);
     setIsCardioRunning(false);
     setRestSeconds(null);
@@ -154,32 +156,12 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
         done: false,
       }))
     );
+
+    return () => {
+      backgroundTimerManager.detachHandlers(2001);
+      backgroundTimerManager.detachHandlers(2002);
+    };
   }, [exercise, defaultWeightKg]);
-
-  // Cardio timer interval
-  useEffect(() => {
-    if (!isCardioRunning) return;
-    const id = window.setInterval(() => {
-      setCardioSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isCardioRunning]);
-
-  // In-drawer rest timer interval
-  useEffect(() => {
-    if (!isRestRunning) return;
-    const id = window.setInterval(() => {
-      setRestSeconds((prev) => {
-        if (prev === null || prev <= 1) {
-          setIsRestRunning(false);
-          playTimerEndBeep();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isRestRunning]);
 
   if (!exercise) return null;
 
@@ -187,9 +169,47 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
   const allSetsDone = sets.length > 0 && completedSetsCount === sets.length;
 
   const startRestCountdown = (seconds: number) => {
-    setRestPreset(seconds);
-    setRestSeconds(seconds);
+    const safeSec = Math.max(1, Math.round(seconds));
+    setRestPreset(safeSec);
+    setRestSeconds(safeSec);
     setIsRestRunning(true);
+    backgroundTimerManager.startCountdown({
+      id: 2001,
+      title: `🏋️ Rest: ${exercise.name}`,
+      category: 'WORKOUT',
+      totalSeconds: safeSec,
+      onTick: (secondsLeft) => {
+        setRestSeconds(secondsLeft);
+      },
+      onComplete: () => {
+        setRestSeconds(0);
+        setIsRestRunning(false);
+      },
+    });
+  };
+
+  const handleToggleCardioTimer = () => {
+    if (isCardioRunning) {
+      setIsCardioRunning(false);
+      backgroundTimerManager.pauseTimer(2002);
+    } else {
+      setIsCardioRunning(true);
+      backgroundTimerManager.startStopwatch({
+        id: 2002,
+        title: `🔥 ${exercise.name}`,
+        category: 'WORKOUT',
+        initialSeconds: cardioSeconds,
+        onTick: (elapsed) => {
+          setCardioSeconds(elapsed);
+        },
+      });
+    }
+  };
+
+  const handleResetCardioTimer = () => {
+    setIsCardioRunning(false);
+    setCardioSeconds(0);
+    backgroundTimerManager.stopTimer(2002);
   };
 
   const handleUpdateSetField = (
@@ -216,6 +236,7 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
 
   const handleCompleteCardioClick = () => {
     setIsCardioRunning(false);
+    backgroundTimerManager.stopTimer(2002);
     const durationMinutes =
       cardioSeconds > 0
         ? Math.max(1, Math.ceil(cardioSeconds / 60))
@@ -230,6 +251,7 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
   const handleCompleteStrengthClick = () => {
     if (!allSetsDone) return;
     setIsRestRunning(false);
+    backgroundTimerManager.stopTimer(2001);
     onCompleteStrength({
       exercise,
       muscleGroup,
@@ -352,7 +374,7 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
             <button
               type="button"
               data-testid="cardio-timer-toggle"
-              onClick={() => setIsCardioRunning((prev) => !prev)}
+              onClick={handleToggleCardioTimer}
               className="px-5 py-2.5 rounded-xl bg-white text-[#17365d] hover:bg-sky-50 text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
             >
               {isCardioRunning ? (
@@ -371,10 +393,7 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
             <button
               type="button"
               data-testid="cardio-timer-reset"
-              onClick={() => {
-                setIsCardioRunning(false);
-                setCardioSeconds(0);
-              }}
+              onClick={handleResetCardioTimer}
               className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -428,8 +447,8 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
                   type="button"
                   data-testid="rest-add-15"
                   onClick={() => {
-                    setRestSeconds((prev) => (prev !== null ? prev + 15 : restPreset + 15));
-                    setIsRestRunning(true);
+                    const nextSec = (restSeconds !== null ? restSeconds : restPreset) + 15;
+                    startRestCountdown(nextSec);
                   }}
                   className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-0.5 cursor-pointer"
                 >
@@ -442,6 +461,7 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
                   onClick={() => {
                     setIsRestRunning(false);
                     setRestSeconds(null);
+                    backgroundTimerManager.stopTimer(2001);
                   }}
                   className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-[11px] font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
                 >

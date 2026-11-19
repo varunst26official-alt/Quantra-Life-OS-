@@ -276,7 +276,7 @@ export async function pullUserDataFromGoogleDrive(
  * - If QUANTRA_CLOUD: debounced push to `/api/user/sync-state`
  */
 export function saveUserScopedData(user: UserProfile | null): void {
-  if (!user || !user.email) return;
+  if (!user || (!user.id && !user.email)) return;
   const userKey = getUserStorageKey(user);
   const isDemo = isDemoUserProfile(user);
   const prefs = usePreferencesStore.getState();
@@ -420,7 +420,7 @@ export async function switchStorageModeWithMigration(
  * Loads the user's isolated storage into active in-memory stores.
  */
 export function loadUserScopedData(user: UserProfile | null): void {
-  if (!user || !user.email) return;
+  if (!user || (!user.id && !user.email)) return;
   const userKey = getUserStorageKey(user);
   const isDemo = isDemoUserProfile(user);
 
@@ -601,7 +601,7 @@ export function loadUserScopedData(user: UserProfile | null): void {
 
     // 2. Async durable check against native Capacitor Filesystem (in case WebView localStorage was cleared)
     void readLocalDeviceVault(userKey).then((nativeVault) => {
-      if (nativeVault && !rawFin && !rawLife) {
+      if (nativeVault && (!rawFin || !rawLife)) {
         void hydrateStoresFromVault(user, nativeVault);
       }
     });

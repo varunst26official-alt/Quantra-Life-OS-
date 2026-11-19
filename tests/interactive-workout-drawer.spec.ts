@@ -66,6 +66,15 @@ test.describe('Interactive Workout Drawer & Remove Logged Workout', () => {
     const drawer = page.getByTestId('interactive-workout-drawer');
     await expect(drawer).toBeVisible();
 
+    // Verify Back button closes ONLY the drawer and stays on Workouts
+    await page.goBack();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByTestId('todays-workout-card')).toBeVisible();
+
+    // Re-open the strength workout card
+    await strengthCard.click();
+    await expect(drawer).toBeVisible();
+
     // Verify individual set cards exist
     const setCards = drawer.locator('[data-testid^="drawer-set-card-"]');
     const setCount = await setCards.count();
@@ -103,15 +112,23 @@ test.describe('Interactive Workout Drawer & Remove Logged Workout', () => {
     await expect(completeBtn).toBeEnabled();
     await completeBtn.click();
 
-    // Drawer closes and workout appears in Completed Workout History
+    // Drawer closes and workout appears in Today's Logged Workouts strip & Completed Workout History
     await expect(drawer).toBeHidden();
+    await expect(page.getByTestId('todays-logged-workouts-strip')).toBeVisible();
     const removeBtns = page.locator('[data-testid^="remove-workout-"]');
     await expect(removeBtns.first()).toBeVisible();
 
-    // Remove the logged workout
-    const initialHistoryCount = await removeBtns.count();
-    await removeBtns.first().click();
-    await expect(removeBtns).toHaveCount(initialHistoryCount - 1);
+    // Reload the app (simulate close & reopen) and verify the logged workout persists
+    await page.reload();
+    await page.getByRole('button', { name: /Wellness/i }).first().click();
+    await page.getByRole('button', { name: /Workouts/i }).first().click();
+    await expect(page.getByTestId('todays-logged-workouts-strip')).toBeVisible();
+
+    // Remove the logged workout from Today's Logged Workouts strip
+    const todayRemoveBtns = page.locator('[data-testid^="today-remove-workout-"]');
+    const initialHistoryCount = await todayRemoveBtns.count();
+    await todayRemoveBtns.first().click();
+    await expect(todayRemoveBtns).toHaveCount(initialHistoryCount - 1);
   });
 
   test('Cardio workout drawer: live timer Start/Pause/Reset and Complete & Log Cardio + Remove', async ({
