@@ -13,11 +13,12 @@ In Google Cloud Console, configure the OAuth client used by the Vercel
 deployment as a **Web application** and register:
 
 - **Authorized JavaScript origin:** `https://lifeos-command-centre.vercel.app`
-- **Authorized redirect URI:** `https://lifeos-command-centre.vercel.app/`
+- **Authorized redirect URI:** `https://lifeos-command-centre.vercel.app`
 
-The trailing slash is intentional. Quantra's hash-based route, such as
-`/#/finance`, is browser-only state and is not part of the OAuth redirect URI.
-The app always redirects OAuth to the origin root.
+The redirect URI intentionally has no trailing slash. Google compares OAuth
+redirect URIs exactly. Quantra's hash-based route, such as `/#/finance`, is
+browser-only state and is not part of the OAuth redirect URI. The app always
+redirects OAuth to the origin root.
 
 If `VITE_GOOGLE_CLIENT_ID` is set in Vercel, make these registrations on that
 client. If a custom client ID is selected in app settings, that client must
@@ -30,5 +31,5 @@ testing mode, add the signing-in account as a test user; publish/complete
 Google's verification requirements before offering the connection generally.
 
 For local development, also register the actual development origin and its
-root redirect URI on the Web client used locally (for example,
-`http://localhost:5173` and `http://localhost:5173/`).
+matching root redirect URI on the Web client used locally (for example,
+`http://localhost:5173` for both the origin and redirect URI).
