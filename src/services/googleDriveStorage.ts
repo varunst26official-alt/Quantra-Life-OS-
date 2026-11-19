@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { QuantraVaultPayload } from './localVaultService';
 import { encryptVaultJson, decryptVaultJson, isEncryptedVaultEnvelope } from './vaultCrypto';
+import { getGoogleOAuthRedirectUri } from './googleOAuthRedirect';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
@@ -151,7 +152,7 @@ export async function connectDriveWithAccessToken(
 
 /**
  * 1-Tap Google Sign-In for Drive Sync:
- * - On Android: Native PKCE flow returning access + refresh tokens directly into the app.
+ * - On Android: Google Play Services sign-in returning tokens directly into the app.
  * - On Web: Browser OAuth2 redirect using Web Client ID.
  */
 export async function startGoogleDriveOAuthFlow(): Promise<{
@@ -199,7 +200,7 @@ export async function startGoogleDriveOAuthFlow(): Promise<{
   }
 
   const clientId = getConfiguredGoogleClientId();
-  const redirectUri = `${window.location.origin}${window.location.pathname}`;
+  const redirectUri = getGoogleOAuthRedirectUri(window.location.href);
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,

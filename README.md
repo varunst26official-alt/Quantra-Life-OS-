@@ -59,3 +59,6 @@
 2. In [Vercel](https://vercel.com), click **Add New Project** and select this repository.
 3. Vercel automatically detects the Vite framework settings from `package.json` and [`vercel.json`](./vercel.json).
 4. Click **Deploy**!
+
+For Google Drive sign-in setup and the required Google OAuth redirect URI, see
+[`docs/GOOGLE_OAUTH_SETUP.md`](./docs/GOOGLE_OAUTH_SETUP.md).
