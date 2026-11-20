@@ -1,0 +1,49 @@
+{
+  "name": "quantrix-desktop",
+  "version": "1.0.0",
+  "description": "Quantrix Standalone Local AI Desktop App",
+  "main": "main.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.quantra.quantrix",
+    "productName": "Quantrix",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "build/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../scripts",
+        "to": "scripts",
+        "filter": [
+          "local-ai-chat.mjs",
+          "agent-runtime.mjs",
+          "agent-permissions.mjs",
+          "local-chat-store.mjs"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
