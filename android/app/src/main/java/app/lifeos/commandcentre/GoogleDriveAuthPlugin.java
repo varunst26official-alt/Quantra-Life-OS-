@@ -93,8 +93,9 @@ public class GoogleDriveAuthPlugin extends Plugin {
     @ActivityCallback
     private void handleGoogleSignInResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-            call.reject("Google Sign-In was cancelled.");
+        if (result.getData() == null) {
+            Log.w(TAG, "GoogleSignIn returned null data (resultCode=" + result.getResultCode() + "), falling back to system Google account picker");
+            launchSystemAccountPicker(call);
             return;
         }
 
@@ -104,16 +105,52 @@ public class GoogleDriveAuthPlugin extends Plugin {
                 .getResult(ApiException.class);
 
             if (account == null || account.getAccount() == null) {
-                call.reject("Could not retrieve Google account.");
+                launchSystemAccountPicker(call);
                 return;
             }
 
             lastSelectedAccount = account.getAccount();
             fetchAccessTokenAsync(call, account.getAccount(), account.getEmail(), account.getDisplayName());
         } catch (ApiException e) {
-            Log.e(TAG, "GoogleSignIn ApiException status=" + e.getStatusCode(), e);
-            call.reject("Google Sign-In failed (code " + e.getStatusCode() + "): " + e.getMessage());
+            Log.w(TAG, "GoogleSignIn ApiException status=" + e.getStatusCode() + ", falling back to system Google account picker", e);
+            launchSystemAccountPicker(call);
         }
+    }
+
+    private void launchSystemAccountPicker(PluginCall call) {
+        try {
+            Intent pickerIntent = AccountManager.newChooseAccountIntent(
+                null,
+                null,
+                new String[]{"com.google"},
+                null,
+                null,
+                null,
+                null
+            );
+            startActivityForResult(call, pickerIntent, "handleAccountPickerResult");
+        } catch (Exception e) {
+            Log.e(TAG, "System Google account picker failed", e);
+            call.reject("Google Sign-In was cancelled or unavailable: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void handleAccountPickerResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("Google Sign-In was cancelled.");
+            return;
+        }
+        String accountName = result.getData().getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+        String accountType = result.getData().getStringExtra(AccountManager.KEY_ACCOUNT_TYPE);
+        if (accountName == null || accountName.isEmpty()) {
+            call.reject("No Google account selected.");
+            return;
+        }
+        Account account = new Account(accountName, accountType != null && !accountType.isEmpty() ? accountType : "com.google");
+        lastSelectedAccount = account;
+        fetchAccessTokenAsync(call, account, accountName, null);
     }
 
     @ActivityCallback

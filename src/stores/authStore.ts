@@ -10,6 +10,7 @@ import {
   hydrateStoresFromVault,
   loadUserScopedData,
   saveUserScopedData,
+  flushUserStorageBeforeLogout,
   clearActiveUserStores,
   pullUserDataFromCloud,
   pullUserDataFromGoogleDrive,
@@ -466,7 +467,7 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         const currentUser = get().user;
         if (currentUser) {
-          saveUserScopedData(currentUser);
+          flushUserStorageBeforeLogout(currentUser);
         }
         api.auth.logout();
         set({ user: null, isAuthenticated: false, isDemoMode: false, authModalOpen: false, isLoading: false });

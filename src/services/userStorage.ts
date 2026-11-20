@@ -316,6 +316,39 @@ export function saveUserScopedData(user: UserProfile | null): void {
 }
 
 /**
+ * Synchronously captures the user's current in-memory data and flushes any
+ * pending remote sync BEFORE logout clears the active stores.
+ * Prevents debounced timers from firing after logout and overwriting Drive with empty state.
+ */
+export function flushUserStorageBeforeLogout(user: UserProfile | null): void {
+  if (driveSyncTimeout) {
+    clearTimeout(driveSyncTimeout);
+    driveSyncTimeout = null;
+  }
+  if (cloudSyncTimeout) {
+    clearTimeout(cloudSyncTimeout);
+    cloudSyncTimeout = null;
+  }
+  if (!user || (!user.id && !user.email) || isDemoUserProfile(user)) return;
+
+  const userKey = getUserStorageKey(user);
+  const prefs = usePreferencesStore.getState();
+
+  try {
+    const payload = buildCurrentVaultPayload(user);
+    void writeLocalDeviceVault(userKey, payload);
+
+    if (prefs.storageMode === 'GOOGLE_DRIVE') {
+      void pushVaultToGoogleDrive(payload);
+    } else if (prefs.storageMode === 'QUANTRA_CLOUD' && hasAuthToken()) {
+      void syncUserDataToCloud(user);
+    }
+  } catch (err) {
+    console.error('[UserStorage] Failed to flush user-scoped data before logout:', err);
+  }
+}
+
+/**
  * Manually forces an immediate sync for the active storage provider.
  */
 export async function syncActiveStorageNow(
@@ -652,6 +685,14 @@ export function resetAllUserData(user: UserProfile | null): void {
  * Clears all in-memory stores back to a clean empty state on logout.
  */
 export function clearActiveUserStores(): void {
+  if (driveSyncTimeout) {
+    clearTimeout(driveSyncTimeout);
+    driveSyncTimeout = null;
+  }
+  if (cloudSyncTimeout) {
+    clearTimeout(cloudSyncTimeout);
+    cloudSyncTimeout = null;
+  }
   isClearing = true;
   try {
     try {
