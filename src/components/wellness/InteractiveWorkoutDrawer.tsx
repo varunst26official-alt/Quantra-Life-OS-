@@ -91,6 +91,16 @@ function parsePrescribedMinutes(repsStr: string): number {
   return match ? Math.max(1, Number(match[1])) : 20;
 }
 
+function parsePrescribedCardioSeconds(ex: ExerciseItem): number {
+  const repsStr = ex.reps || '';
+  const match = repsStr.match(/(\d+)/);
+  const value = match ? Math.max(1, Number(match[1])) : 20;
+  if (/(?:\bsec(?:ond)?s?\b|\d+\s*s\b)/i.test(repsStr)) {
+    return Math.max(10, value * parseSetCount(ex));
+  }
+  return Math.max(60, value * 60);
+}
+
 function formatMMSS(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const mins = Math.floor(safe / 60);
@@ -107,10 +117,12 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
   onCompleteCardio,
 }) => {
   const isCardio = exercise ? isCardioExercise(exercise) : false;
+  const cardioTargetSeconds = exercise ? parsePrescribedCardioSeconds(exercise) : 1200;
 
-  // Cardio timer state
-  const [cardioSeconds, setCardioSeconds] = useState(0);
+  // Cardio countdown timer state
+  const [cardioRemainingSeconds, setCardioRemainingSeconds] = useState(cardioTargetSeconds);
   const [isCardioRunning, setIsCardioRunning] = useState(false);
+  const [cardioCompleted, setCardioCompleted] = useState(false);
 
   // Strength set cards state
   const [sets, setSets] = useState<DrawerSetEntry[]>([]);
@@ -125,8 +137,10 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
     if (!exercise) return;
     backgroundTimerManager.stopTimer(2001);
     backgroundTimerManager.stopTimer(2002);
-    setCardioSeconds(0);
+    const targetSec = parsePrescribedCardioSeconds(exercise);
+    setCardioRemainingSeconds(targetSec);
     setIsCardioRunning(false);
+    setCardioCompleted(false);
     setRestSeconds(null);
     setIsRestRunning(false);
 
@@ -188,19 +202,32 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
     });
   };
 
+  const cardioElapsedSeconds = Math.max(0, cardioTargetSeconds - cardioRemainingSeconds);
+  const cardioProgressPct =
+    cardioTargetSeconds > 0
+      ? Math.min(100, Math.round((cardioElapsedSeconds / cardioTargetSeconds) * 100))
+      : 0;
+
   const handleToggleCardioTimer = () => {
+    if (cardioCompleted) return;
     if (isCardioRunning) {
       setIsCardioRunning(false);
       backgroundTimerManager.pauseTimer(2002);
     } else {
+      const startFrom = Math.max(1, cardioRemainingSeconds);
       setIsCardioRunning(true);
-      backgroundTimerManager.startStopwatch({
+      backgroundTimerManager.startCountdown({
         id: 2002,
         title: `🔥 ${exercise.name}`,
         category: 'WORKOUT',
-        initialSeconds: cardioSeconds,
-        onTick: (elapsed) => {
-          setCardioSeconds(elapsed);
+        totalSeconds: startFrom,
+        onTick: (secondsLeft) => {
+          setCardioRemainingSeconds(secondsLeft);
+        },
+        onComplete: () => {
+          setCardioRemainingSeconds(0);
+          setIsCardioRunning(false);
+          setCardioCompleted(true);
         },
       });
     }
@@ -208,7 +235,8 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
 
   const handleResetCardioTimer = () => {
     setIsCardioRunning(false);
-    setCardioSeconds(0);
+    setCardioRemainingSeconds(cardioTargetSeconds);
+    setCardioCompleted(false);
     backgroundTimerManager.stopTimer(2002);
   };
 
@@ -235,16 +263,17 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
   };
 
   const handleCompleteCardioClick = () => {
+    if (!cardioCompleted) return;
     setIsCardioRunning(false);
     backgroundTimerManager.stopTimer(2002);
     const durationMinutes =
-      cardioSeconds > 0
-        ? Math.max(1, Math.ceil(cardioSeconds / 60))
+      cardioTargetSeconds > 0
+        ? Math.max(1, Math.round(cardioTargetSeconds / 60))
         : parsePrescribedMinutes(exercise.reps);
     onCompleteCardio({
       exercise,
       durationMinutes,
-      elapsedSeconds: cardioSeconds,
+      elapsedSeconds: cardioTargetSeconds,
     });
   };
 
@@ -265,20 +294,36 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
 
   const footerContent = isCardio ? (
     <div className="flex items-center justify-between gap-3">
-      <div className="text-xs text-[#6f7c91] font-semibold">
-        {cardioSeconds > 0
-          ? `Elapsed: ${formatMMSS(cardioSeconds)}`
-          : `Target: ${exercise.reps}`}
-      </div>
-      <button
-        type="button"
-        data-testid="complete-cardio-btn"
-        onClick={handleCompleteCardioClick}
-        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+      <div
+        className={`text-xs font-semibold ${
+          cardioCompleted ? 'text-emerald-600 font-bold' : 'text-[#6f7c91]'
+        }`}
+        data-testid="cardio-footer-status"
       >
-        <CheckCircle2 className="w-4 h-4" />
-        <span>Complete &amp; Log Cardio</span>
-      </button>
+        {cardioCompleted
+          ? 'Target duration completed!'
+          : cardioElapsedSeconds > 0
+            ? `Remaining: ${formatMMSS(cardioRemainingSeconds)}`
+            : `Target: ${exercise.reps}`}
+      </div>
+      {cardioCompleted ? (
+        <button
+          type="button"
+          data-testid="complete-cardio-btn"
+          onClick={handleCompleteCardioClick}
+          className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Complete &amp; Log Cardio</span>
+        </button>
+      ) : (
+        <span
+          data-testid="cardio-complete-locked-hint"
+          className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-bold"
+        >
+          Complete timer to unlock
+        </span>
+      )}
     </div>
   ) : (
     <div className="flex items-center justify-between gap-3">
@@ -356,10 +401,10 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-sky-200 flex items-center gap-1.5">
               <Timer className="w-4 h-4" />
-              Live Cardio Timer
+              {cardioCompleted ? 'Cardio Complete' : 'Cardio Countdown Timer'}
             </span>
             <span className="text-[11px] font-semibold text-sky-100">
-              Target: {exercise.reps}
+              Target: {formatMMSS(cardioTargetSeconds)} ({exercise.reps})
             </span>
           </div>
 
@@ -367,28 +412,37 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
             data-testid="cardio-timer-display"
             className="text-4xl sm:text-5xl font-mono font-black text-center tracking-tight py-2"
           >
-            {formatMMSS(cardioSeconds)}
+            {formatMMSS(cardioRemainingSeconds)}
+          </div>
+
+          <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full bg-emerald-400 transition-all duration-500"
+              style={{ width: `${cardioProgressPct}%` }}
+            />
           </div>
 
           <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              data-testid="cardio-timer-toggle"
-              onClick={handleToggleCardioTimer}
-              className="px-5 py-2.5 rounded-xl bg-white text-[#17365d] hover:bg-sky-50 text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
-            >
-              {isCardioRunning ? (
-                <>
-                  <Pause className="w-4 h-4" />
-                  <span>Pause</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4" />
-                  <span>{cardioSeconds > 0 ? 'Resume' : 'Start'}</span>
-                </>
-              )}
-            </button>
+            {!cardioCompleted && (
+              <button
+                type="button"
+                data-testid="cardio-timer-toggle"
+                onClick={handleToggleCardioTimer}
+                className="px-5 py-2.5 rounded-xl bg-white text-[#17365d] hover:bg-sky-50 text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
+              >
+                {isCardioRunning ? (
+                  <>
+                    <Pause className="w-4 h-4" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4" />
+                    <span>{cardioElapsedSeconds > 0 ? 'Resume' : 'Start'}</span>
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               type="button"
