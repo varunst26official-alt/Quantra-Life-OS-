@@ -53,31 +53,7 @@
 
 ---
 
-## 💻 Local Development
 
-### 1. Install Dependencies
-```bash
-npm install
-cd server && npm install && cd ..
-```
-
-### 2. Start Frontend & Backend
-```bash
-# Terminal 1: Frontend Dev Server (port 5173)
-npm run dev
-
-# Terminal 2: Backend REST Server (port 5001)
-npm run server
-```
-
-### 3. Build for Production
-```bash
-npm run build
-```
-
----
-
-## ☁️ Deployment to Vercel
 
 1. Push your repository to GitHub.
 2. In [Vercel](https://vercel.com), click **Add New Project** and select this repository.
