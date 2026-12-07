@@ -162,7 +162,7 @@ export async function startGoogleDriveOAuthFlow(): Promise<{
   name?: string;
   error?: string;
 }> {
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.getPlatform() === 'android') {
     try {
       const nativeAuth = await NativeGoogleDriveAuth.signInWithGoogle();
       if (nativeAuth.email) {

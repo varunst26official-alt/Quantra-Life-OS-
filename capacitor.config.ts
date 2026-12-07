@@ -12,7 +12,13 @@ const config: CapacitorConfig = {
         server: {
           url: liveWebUrl,
           cleartext: false,
-          allowNavigation: ['lifeos-command-centre.vercel.app', '*.vercel.app'],
+          allowNavigation: [
+            'lifeos-command-centre.vercel.app',
+            '*.vercel.app',
+            'accounts.google.com',
+            '*.google.com',
+            '*.googleapis.com',
+          ],
         },
       }
     : {}),
