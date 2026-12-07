@@ -1,0 +1,50 @@
+name: iOS Web-Viewer Build (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'Live Quantra Web URL'
+        required: false
+        default: 'https://lifeos-command-centre.vercel.app'
+
+jobs:
+  build-ios-webviewer:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build fallback dist bundle
+        run: npm run build
+
+      - name: Add and sync Capacitor iOS Web-Viewer
+        env:
+          CAPACITOR_WEB_VIEWER: 'true'
+          QUANTRA_WEB_URL: ${{ github.event.inputs.web_url || 'https://lifeos-command-centre.vercel.app' }}
+        run: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Build unsigned iOS archive (Simulator/CI verification)
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+      - name: Upload iOS Xcode project artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantra-ios-webviewer-project
+          path: ios/
+          retention-days: 14
