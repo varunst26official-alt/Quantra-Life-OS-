@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-const isWebViewer = process.env.CAPACITOR_WEB_VIEWER === 'true';
+const isWebViewer = (process.env.CAPACITOR_WEB_VIEWER || '').trim() === 'true';
 const liveWebUrl = process.env.QUANTRA_WEB_URL || 'https://lifeos-command-centre.vercel.app';
 
 const config: CapacitorConfig = {
