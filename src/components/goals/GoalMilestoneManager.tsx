@@ -407,7 +407,7 @@ export const GoalMilestoneManager: React.FC = () => {
 
       {/* Top 4 KPI Metrics (Goal Buckets Only) */}
       {activeView === 'BUCKETS' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {/* Total Goals Target Corpus */}
           <motion.div
             whileHover={{ y: -3, transition: { duration: 0.2 } }}

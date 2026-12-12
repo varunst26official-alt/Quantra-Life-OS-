@@ -317,7 +317,7 @@ export const FireCalculatorWidget: React.FC = () => {
       </div>
 
       {/* 2. Top Metric Cards: Target, Current, and Timeline */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Card 1: Target FIRE Number */}
         <div className="p-4 rounded-3xl bg-white border border-[#e8e0d1] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { STAGGER_CONTAINER, FADE_SLIDE_UP } from '@/utils/motionPresets';
 
 export const LearningWorkspace: React.FC = () => {
   const {
@@ -342,11 +343,18 @@ export const LearningWorkspace: React.FC = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <motion.div
+            variants={STAGGER_CONTAINER}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
             {learningItems.map((item) => (
-              <div
+              <motion.div
                 key={item.id}
-                className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between"
+                variants={FADE_SLIDE_UP}
+                whileHover={{ y: -3 }}
+                className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between transition-shadow hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -387,9 +395,9 @@ export const LearningWorkspace: React.FC = () => {
                     />
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </section>
       )}
 

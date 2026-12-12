@@ -27,82 +27,11 @@ export const QuantraLogo: React.FC<QuantraLogoProps> = ({
       className={`relative flex items-center justify-center shrink-0 select-none ${className}`}
       style={{ width: dim.icon, height: dim.icon }}
     >
-      <svg
-        viewBox="0 0 100 100"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="w-full h-full filter drop-shadow-sm"
-      >
-        <defs>
-          {/* Futuristic Gradient 1: Deep Tech Indigo to Electric Cyan */}
-          <linearGradient id="quantraRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4338ca" />
-            <stop offset="50%" stopColor="#2563eb" />
-            <stop offset="100%" stopColor="#06b6d4" />
-          </linearGradient>
-
-          {/* Core Telemetry Node Gradient: Emerald Growth */}
-          <linearGradient id="quantraCoreGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#10b981" />
-            <stop offset="100%" stopColor="#06b6d4" />
-          </linearGradient>
-
-          {/* Glowing Vector Arrow Gradient */}
-          <linearGradient id="quantraArrowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#10b981" />
-          </linearGradient>
-
-          {/* Subtle Ambient Drop Glow */}
-          <filter id="quantraGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#2563eb" floodOpacity="0.35" />
-          </filter>
-        </defs>
-
-        {/* Outer Hex-Circular Precision Telemetry Orbit */}
-        <circle
-          cx="48"
-          cy="48"
-          r="38"
-          stroke="url(#quantraRingGrad)"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray="180 50"
-          filter="url(#quantraGlow)"
-        />
-
-        {/* Concentric Calibration Ring */}
-        <circle
-          cx="48"
-          cy="48"
-          r="26"
-          stroke="#e2e8f0"
-          strokeWidth="2"
-          strokeDasharray="4 6"
-          opacity="0.85"
-        />
-
-        {/* Inner Quantitative Core Pulse (Center Node) */}
-        <circle cx="48" cy="48" r="9" fill="url(#quantraCoreGrad)" />
-        <circle cx="48" cy="48" r="4.5" fill="#ffffff" />
-
-        {/* Dynamic Trajectory Vector Arrow (Tail of the 'Q' surging up-right) */}
-        <path
-          d="M62 62 L88 88"
-          stroke="url(#quantraArrowGrad)"
-          strokeWidth="8"
-          strokeLinecap="round"
-        />
-        {/* Vector Arrowhead */}
-        <path
-          d="M74 88 L88 88 L88 74"
-          fill="none"
-          stroke="url(#quantraArrowGrad)"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <img
+        src="/quantra-logo.png"
+        alt="Quantra Logo"
+        className="w-full h-full object-cover rounded-xl shadow-sm border border-[#c98a40]/30"
+      />
 
       {/* Optional Pulsing Telemetry Dot */}
       {animated && (

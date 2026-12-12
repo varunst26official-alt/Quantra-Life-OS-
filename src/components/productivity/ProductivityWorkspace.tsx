@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { LifeOSCategory, PriorityLevel } from '@/types/lifeos';
 import { formatCurrency } from '@/utils/formatters';
+import { TAB_PANEL_TRANSITION } from '@/utils/motionPresets';
 
 export const ProductivityWorkspace: React.FC = () => {
   const {
@@ -452,9 +453,18 @@ export const ProductivityWorkspace: React.FC = () => {
       </div>
 
       {/* ======================================================== */}
-      {/* SUBTAB 1: TASK CHECKLIST & ACTION BOARD                 */}
+      {/* SUBTAB PANELS WITH SMOOTH TAB TRANSITION                 */}
       {/* ======================================================== */}
-      {subTab === 'TASKS' && (
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={subTab}
+          variants={TAB_PANEL_TRANSITION}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          {/* SUBTAB 1: TASK CHECKLIST & ACTION BOARD */}
+          {subTab === 'TASKS' && (
         <section className="bg-white border border-[#e4e9f1] rounded-3xl p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e4e9f1]">
             <div>
@@ -980,6 +990,8 @@ export const ProductivityWorkspace: React.FC = () => {
           </div>
         </section>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       {/* Add Task Modal */}
       <AnimatePresence>

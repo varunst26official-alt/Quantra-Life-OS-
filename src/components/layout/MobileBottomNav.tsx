@@ -60,11 +60,18 @@ export const MobileBottomNav: React.FC = () => {
               isActive
                 ? {
                     color: tab.accent,
-                    backgroundColor: `${tab.accent}14`,
                   }
                 : undefined
             }
           >
+            {isActive && (
+              <motion.span
+                layoutId="mobileBottomNavPill"
+                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                className="absolute inset-0 rounded-xl -z-10"
+                style={{ backgroundColor: `${tab.accent}14` }}
+              />
+            )}
             <motion.div
               animate={isActive ? { scale: [1, 1.25, 1], rotate: [0, -6, 6, 0] } : { scale: 1 }}
               transition={{ duration: 0.3 }}

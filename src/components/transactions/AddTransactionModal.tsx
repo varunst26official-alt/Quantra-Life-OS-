@@ -26,6 +26,8 @@ import {
 } from '@/utils/formatters';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { CustomSelect } from '@/components/ui/CustomSelect';
+import { CreditCard, Clock } from 'lucide-react';
 
 type ModalMode = 'FIXED_ASSET' | 'EXPENSE' | 'INCOME';
 
@@ -412,31 +414,29 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
                     <label className="block text-xs font-bold text-slate-900 mb-1.5">
                       Payment Mode
                     </label>
-                    <select
+                    <CustomSelect
                       value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    >
-                      {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setPaymentMethod(val as PaymentMethod)}
+                      leadingIcon={<CreditCard className="w-3.5 h-3.5 text-[#9e783e]" />}
+                      options={Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => ({
+                        value: k as PaymentMethod,
+                        label: v,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-900 mb-1.5">
                       Frequency
                     </label>
-                    <select
+                    <CustomSelect
                       value={expenseFrequency}
-                      onChange={(e) => setExpenseFrequency(e.target.value as any)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    >
-                      <option value="MONTHLY_RECURRING">Monthly Recurring</option>
-                      <option value="ONE_TIME">One-Time Outflow</option>
-                    </select>
+                      onChange={(val) => setExpenseFrequency(val as any)}
+                      options={[
+                        { value: 'MONTHLY_RECURRING', label: 'Monthly Recurring', icon: <Clock className="w-3.5 h-3.5 text-amber-600" /> },
+                        { value: 'ONE_TIME', label: 'One-Time Outflow', icon: <Receipt className="w-3.5 h-3.5 text-slate-600" /> },
+                      ]}
+                    />
                   </div>
                 </div>
 

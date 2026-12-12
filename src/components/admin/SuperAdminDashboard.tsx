@@ -260,7 +260,7 @@ export const SuperAdminDashboard: React.FC = () => {
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* 4 Core KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <div className="p-5 rounded-3xl bg-white border border-[#e8e0d1] shadow-xs space-y-1">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                 Total Registered Users

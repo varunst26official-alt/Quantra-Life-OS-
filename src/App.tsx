@@ -26,6 +26,7 @@ import { DemoTourGuide } from '@/components/tour/DemoTourGuide';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { DemoAuthModal } from '@/components/auth/DemoAuthModal';
 import { DemoModeBanner } from '@/components/layout/DemoModeBanner';
+import { AppLaunchSplash } from '@/components/ui/AppLaunchSplash';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const FinanceWorkspace = lazy(() =>
@@ -52,6 +53,16 @@ export function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
+  const [showOpeningSplash, setShowOpeningSplash] = useState(true);
+  const [showSignInSplash, setShowSignInSplash] = useState(false);
+  const [wasAuthenticated, setWasAuthenticated] = useState(isAuthenticated);
+
+  useEffect(() => {
+    if (!wasAuthenticated && isAuthenticated && user) {
+      setShowSignInSplash(true);
+    }
+    setWasAuthenticated(isAuthenticated);
+  }, [isAuthenticated, user, wasAuthenticated]);
 
   useEffect(() => {
     setExitConfirmationHandler(() => setIsExitConfirmOpen(true));
@@ -87,6 +98,14 @@ export function App() {
   if (!isAuthenticated || !user) {
     return (
       <ErrorBoundary>
+        <AnimatePresence>
+          {showOpeningSplash && (
+            <AppLaunchSplash
+              mode="opening"
+              onComplete={() => setShowOpeningSplash(false)}
+            />
+          )}
+        </AnimatePresence>
         <AuthScreen />
       </ErrorBoundary>
     );
@@ -94,6 +113,21 @@ export function App() {
 
   return (
     <ErrorBoundary>
+      <AnimatePresence>
+        {showOpeningSplash && (
+          <AppLaunchSplash
+            mode="opening"
+            onComplete={() => setShowOpeningSplash(false)}
+          />
+        )}
+        {!showOpeningSplash && showSignInSplash && (
+          <AppLaunchSplash
+            mode="signing-in"
+            userName={user.fullName || user.email?.split('@')[0]}
+            onComplete={() => setShowSignInSplash(false)}
+          />
+        )}
+      </AnimatePresence>
       <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f6fa] text-[#243047] flex flex-col font-sans selection:bg-[#a47b3c] selection:text-white">
       {/* 0. Demo Mode Read-Only Banner */}
       <DemoModeBanner />

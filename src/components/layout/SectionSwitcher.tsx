@@ -196,10 +196,10 @@ export const SectionSwitcher: React.FC = () => {
   return (
     <nav
       id="tour-section-switcher"
-      className="bg-white border-b border-[#e4e9f1] px-3 sm:px-7 py-2 sm:py-2.5 sticky top-[68px] sm:top-[72px] z-20 select-none overflow-x-auto scrollbar-none w-full max-w-full min-w-0 scroll-smooth snap-x snap-mandatory"
+      className="bg-white border-b border-[#e4e9f1] px-3 sm:px-7 py-2 sm:py-2.5 sticky top-[68px] sm:top-[72px] z-20 select-none w-full max-w-full min-w-0"
       aria-label="Application sections"
     >
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-max">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {sections.map((key) => {
           const config = SECTION_CONFIGS[key];
           const isActive = currentSection === key;

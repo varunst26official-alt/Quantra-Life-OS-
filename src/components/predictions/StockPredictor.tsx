@@ -73,7 +73,7 @@ export const StockPredictor: React.FC = () => {
       </motion.div>
 
       {/* Target Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Current Price */}
         <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e0d1] bg-white p-5 shadow-xs">
           <span className="text-xs font-bold uppercase text-slate-500 block mb-1">

@@ -39,7 +39,7 @@ export const TaxOptimizer: React.FC = () => {
       </motion.div>
 
       {/* Tax Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Total Estimated Liability */}
         <motion.div
           whileHover={{ y: -3, transition: { duration: 0.2 } }}
