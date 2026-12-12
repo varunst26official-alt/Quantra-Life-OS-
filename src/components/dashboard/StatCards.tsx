@@ -81,26 +81,26 @@ export const StatCards: React.FC = () => {
   ];
 
   return (
-    <div id="tour-kpi-cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div id="tour-kpi-cards" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
       {cards.map((card, i) => {
         const Icon = card.icon;
         return (
           <motion.div
             key={i}
             whileHover={{ y: -3, transition: { duration: 0.2 } }}
-            className={`rounded-2xl border ${card.borderColor} bg-gradient-to-b ${card.gradient} p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between`}
+            className={`rounded-2xl border ${card.borderColor} bg-gradient-to-b ${card.gradient} p-3 sm:p-4 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between`}
           >
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-1.5 mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-wider truncate">
                 {card.title}
               </span>
-              <div className={`p-2.5 rounded-xl ${card.iconBg}`}>
-                <Icon className="h-4 w-4" aria-hidden="true" />
+              <div className={`p-1.5 sm:p-2 rounded-lg shrink-0 ${card.iconBg}`}>
+                <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               </div>
             </div>
 
             <div>
-              <div className="text-2xl sm:text-3xl font-heading font-extrabold text-slate-900 tracking-tight font-mono tabular-nums">
+              <div className="text-lg sm:text-2xl font-heading font-extrabold text-slate-900 tracking-tight font-mono tabular-nums truncate">
                 <NumberTicker
                   value={card.numericValue}
                   prefix={card.prefix}
@@ -109,7 +109,7 @@ export const StatCards: React.FC = () => {
                   className="tabular-nums"
                 />
               </div>
-              <div className="flex items-center gap-1.5 mt-2 text-xs font-semibold">
+              <div className="flex items-center gap-1 mt-1 text-[10px] sm:text-xs font-semibold">
                 {card.isPositive !== null && (
                   <span
                     className={`inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded-md ${

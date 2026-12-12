@@ -966,81 +966,81 @@ export const WellnessWorkspace: React.FC = () => {
       {activeTab === 'OVERVIEW' && (
         <div className="space-y-6">
           {/* Top 4 Wellness Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#6f7c91]">Adult BMI</span>
-                <div className="w-9 h-9 rounded-xl bg-[#fdebf0] text-[#d45b73] flex items-center justify-center font-bold text-sm">
-                  <Heart className="w-4 h-4" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-[#6f7c91] truncate">Adult BMI</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#fdebf0] text-[#d45b73] flex items-center justify-center shrink-0">
+                  <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+              <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
                 {bmi}
               </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${bmiCat.color}`}>
+              <div className="mt-1 flex items-center gap-1">
+                <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold border truncate ${bmiCat.color}`}>
                   {bmiCat.label}
                 </span>
               </div>
             </article>
 
-            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#6f7c91]">Workout minutes</span>
-                <div className="w-9 h-9 rounded-xl bg-[#f5eee3] text-[#a47b3c] flex items-center justify-center font-bold text-sm">
-                  <Dumbbell className="w-4 h-4" />
+            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-[#6f7c91] truncate">Workout mins</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#f5eee3] text-[#a47b3c] flex items-center justify-center shrink-0">
+                  <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+              <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
                 {wellness.workoutMinutesLogged} m
               </div>
-              <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
-                Goal: 150 min weekly active cardio & strength
+              <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">
+                Goal: 150m weekly
               </div>
             </article>
 
-            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#6f7c91]">Nutrition calories</span>
-                <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center font-bold text-sm">
-                  <Flame className="w-4 h-4" />
+            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-[#6f7c91] truncate">Calories</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                  <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+              <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5 truncate">
                 {wellness.caloriesLogged} / {wellness.caloriesTarget > 0 ? wellness.caloriesTarget : '--'}
               </div>
-              <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
+              <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">
                 {wellness.caloriesTarget > 0 ? (
                   wellness.caloriesTarget - wellness.caloriesLogged >= 0 ? (
                     <span>
                       <strong className="text-emerald-700">
-                        {wellness.caloriesTarget - wellness.caloriesLogged} kcal remaining
+                        {wellness.caloriesTarget - wellness.caloriesLogged} kcal left
                       </strong>{' '}
-                      ({calorieProgress}% of maintenance/target)
+                      ({calorieProgress}%)
                     </span>
                   ) : (
                     <span className="text-rose-600 font-bold">
-                      Over target by {Math.abs(wellness.caloriesTarget - wellness.caloriesLogged)} kcal
+                      +{Math.abs(wellness.caloriesTarget - wellness.caloriesLogged)} kcal over
                     </span>
                   )
                 ) : (
-                  'Calorie target not set'
+                  'Target not set'
                 )}
               </div>
             </article>
 
-            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#6f7c91]">Water hydration</span>
-                <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-sm">
-                  <Droplets className="w-4 h-4" />
+            <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold text-[#6f7c91] truncate">Hydration</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <Droplets className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+              <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
                 {wellness.waterLitersLogged} L
               </div>
-              <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
-                {wellness.waterTargetLiters > 0 ? `${waterProgress}% toward ${wellness.waterTargetLiters} L daily target` : 'Hydration target not set'}
+              <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">
+                {wellness.waterTargetLiters > 0 ? `${waterProgress}% of ${wellness.waterTargetLiters} L` : 'Target not set'}
               </div>
             </article>
           </div>

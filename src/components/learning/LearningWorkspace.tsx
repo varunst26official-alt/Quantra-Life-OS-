@@ -223,59 +223,59 @@ export const LearningWorkspace: React.FC = () => {
       />
 
       {/* 2. Top 4 Learning Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Active goals</span>
-            <div className="w-9 h-9 rounded-xl bg-[#f1eaff] text-[#8a5bd6] flex items-center justify-center font-bold text-sm">
-              <BookOpen className="w-4 h-4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Active goals</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#f1eaff] text-[#8a5bd6] flex items-center justify-center shrink-0">
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {learningItems.length}
           </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">Skills in active progression</div>
+          <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">Skills in progression</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Study time</span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm">
-              <Clock className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Study time</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {totalHoursSpent} hrs
           </div>
-          <div className="text-[11px] text-indigo-600 mt-1 font-bold">Invested in compounding skills</div>
+          <div className="text-[10px] sm:text-[11px] text-indigo-600 mt-0.5 font-bold truncate">Compounding skills</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Books in library</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">
-              <BookOpen className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Books in library</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {learningBooks.length}
           </div>
-          <div className="text-[11px] text-amber-600 mt-1 font-bold">
-            {learningBooks.filter((b) => b.status === 'COMPLETED').length} books completed
+          <div className="text-[10px] sm:text-[11px] text-amber-600 mt-0.5 font-bold truncate">
+            {learningBooks.filter((b) => b.status === 'COMPLETED').length} completed
           </div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Knowledge Domain</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
-              <Award className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Knowledge</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             Level 4
           </div>
-          <div className="text-[11px] text-emerald-600 mt-1 font-bold">Senior Polymath Track</div>
+          <div className="text-[10px] sm:text-[11px] text-emerald-600 mt-0.5 font-bold truncate">Senior Polymath</div>
         </article>
       </div>
 

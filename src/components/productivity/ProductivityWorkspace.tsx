@@ -339,60 +339,60 @@ export const ProductivityWorkspace: React.FC = () => {
       />
 
       {/* 2. Top 4 Productivity Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Tasks due today</span>
-            <div className="w-9 h-9 rounded-xl bg-[#edf0ff] text-[#5574d9] flex items-center justify-center font-bold text-sm">
-              <CheckSquare className="w-4 h-4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Tasks due today</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#edf0ff] text-[#5574d9] flex items-center justify-center shrink-0">
+              <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {tasks.length}
           </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">Across all life areas</div>
+          <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">Across all life areas</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Completed</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
-              <CheckCircle2 className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Completed</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {completedCount}
           </div>
-          <div className="text-[11px] text-emerald-600 mt-1 font-bold">
-            {Math.round((completedCount / Math.max(1, tasks.length)) * 100)}% daily completion rate
+          <div className="text-[10px] sm:text-[11px] text-emerald-600 mt-0.5 font-bold truncate">
+            {Math.round((completedCount / Math.max(1, tasks.length)) * 100)}% completion rate
           </div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Pending actions</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">
-              <Clock className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Pending actions</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {pendingCount}
           </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">Remaining to finish</div>
+          <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">Remaining to finish</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Active routines</span>
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-sm">
-              <Flame className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Active routines</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {habits.length}
           </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
-            {habits.filter((h) => h.isCompletedToday).length} habits completed today
+          <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">
+            {habits.filter((h) => h.isCompletedToday).length} completed today
           </div>
         </article>
       </div>

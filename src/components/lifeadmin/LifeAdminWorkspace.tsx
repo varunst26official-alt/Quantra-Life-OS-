@@ -396,69 +396,69 @@ Notes: ${emNotes || 'None'}`;
       />
 
       {/* 2. Top 4 Life Admin Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Vaulted Documents</span>
-            <div className="w-9 h-9 rounded-xl bg-[#fff0df] text-[#b27635] flex items-center justify-center font-bold text-sm">
-              <FileText className="w-4 h-4" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Vaulted Docs</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#fff0df] text-[#b27635] flex items-center justify-center shrink-0">
+              <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {documents.length}
           </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">Secured in encrypted SQLite vault</div>
+          <div className="text-[10px] sm:text-[11px] text-[#6f7c91] mt-0.5 font-medium truncate">Encrypted vault</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Renewals coming up</span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-sm">
-              <AlertTriangle className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Renewals</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {expiringSoonCount}
           </div>
-          <div className="text-[11px] text-rose-600 mt-1 font-bold">Action required within 60 days</div>
+          <div className="text-[10px] sm:text-[11px] text-rose-600 mt-0.5 font-bold truncate">Within 60 days</div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Emergency Readiness</span>
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm ${
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Emergency</span>
+            <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${
               emergencyInfo && (emergencyInfo.bloodGroup || emergencyInfo.primaryContactName)
                 ? 'bg-emerald-50 text-emerald-600'
                 : 'bg-slate-100 text-slate-400'
             }`}>
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {emergencyInfo && (emergencyInfo.bloodGroup || emergencyInfo.primaryContactName) ? '100%' : '0%'}
           </div>
-          <div className={`text-[11px] mt-1 font-bold ${
+          <div className={`text-[10px] sm:text-[11px] mt-0.5 font-bold truncate ${
             emergencyInfo && (emergencyInfo.bloodGroup || emergencyInfo.primaryContactName)
               ? 'text-emerald-600'
               : 'text-slate-400'
           }`}>
             {emergencyInfo && (emergencyInfo.bloodGroup || emergencyInfo.primaryContactName)
-              ? 'Contacts & TPA Hotline active'
-              : 'Not configured yet'}
+              ? 'Contacts active'
+              : 'Not configured'}
           </div>
         </article>
 
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Admin Checklists</span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">
-              <FileCheck className="w-4 h-4" />
+        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-[#6f7c91] truncate">Checklists</span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <FileCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
+          <div className="text-lg sm:text-2xl font-extrabold text-[#243047] tracking-tight mt-1.5">
             {adminChecklists.length}
           </div>
-          <div className="text-[11px] text-blue-600 mt-1 font-bold">Annual recurring legal & taxes</div>
+          <div className="text-[10px] sm:text-[11px] text-blue-600 mt-0.5 font-bold truncate">Recurring tasks</div>
         </article>
       </div>
 
@@ -753,23 +753,21 @@ Notes: ${emNotes || 'None'}`;
                             {doc.category.replace('_', ' ')}
                           </span>
                           <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => setPreviewDoc(doc)}
+                              className="text-slate-400 hover:text-[#17365d] transition-colors cursor-pointer p-1 rounded-lg hover:bg-slate-100"
+                              title="View document details & preview"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
                             {doc.fileDataUrl && (
-                              <>
-                                <button
-                                  onClick={() => setPreviewDoc(doc)}
-                                  className="text-slate-400 hover:text-[#17365d] transition-colors cursor-pointer p-1 rounded-lg hover:bg-slate-100"
-                                  title="Preview file"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleDownloadDoc(doc)}
-                                  className="text-slate-400 hover:text-emerald-700 transition-colors cursor-pointer p-1 rounded-lg hover:bg-emerald-50"
-                                  title="Download file"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                              </>
+                              <button
+                                onClick={() => handleDownloadDoc(doc)}
+                                className="text-slate-400 hover:text-emerald-700 transition-colors cursor-pointer p-1 rounded-lg hover:bg-emerald-50"
+                                title="Download file"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
                             )}
                             <button
                               onClick={() => handleOpenEditDocument(doc)}
@@ -1249,15 +1247,36 @@ Notes: ${emNotes || 'None'}`;
             >
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-[#243047] truncate">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fff0df] text-[#b27635] uppercase">
+                      {previewDoc.category.replace('_', ' ')}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-extrabold ${
+                        previewDoc.status === 'EXPIRING_SOON'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                    >
+                      {previewDoc.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#243047] truncate mt-1">
                     {previewDoc.title}
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-mono truncate">
-                    {previewDoc.fileName || previewDoc.documentNumber}
-                    {previewDoc.fileSizeBytes ? ` • ${formatFileSize(previewDoc.fileSizeBytes)}` : ''}
-                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => {
+                      const docToEdit = previewDoc;
+                      setPreviewDoc(null);
+                      handleOpenEditDocument(docToEdit);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-[#243047] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-[#b27635]" />
+                    <span>Edit</span>
+                  </button>
                   {previewDoc.fileDataUrl && (
                     <button
                       onClick={() => handleDownloadDoc(previewDoc)}
@@ -1276,12 +1295,50 @@ Notes: ${emNotes || 'None'}`;
                 </div>
               </div>
 
-              <div className="flex-1 overflow-auto p-4 bg-slate-100 flex items-center justify-center min-h-[320px]">
+              {/* Entered Document Metadata Details */}
+              <div className="px-5 py-3.5 bg-white border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Document / Reg #</div>
+                  <div className="font-mono font-bold text-[#243047] mt-0.5 break-all">
+                    {previewDoc.documentNumber}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Issuing Authority</div>
+                  <div className="font-semibold text-[#243047] mt-0.5">
+                    {previewDoc.authority || '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Expiry Date</div>
+                  <div className="font-mono font-semibold text-[#243047] mt-0.5">
+                    {previewDoc.expiryDate || 'No expiry'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Attached File</div>
+                  <div className="font-semibold text-[#243047] mt-0.5 truncate">
+                    {previewDoc.fileName
+                      ? `${previewDoc.fileName}${previewDoc.fileSizeBytes ? ` (${formatFileSize(previewDoc.fileSizeBytes)})` : ''}`
+                      : 'Metadata only'}
+                  </div>
+                </div>
+                {previewDoc.notes && (
+                  <div className="col-span-2 sm:col-span-4 pt-2 border-t border-slate-100">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase">Storage Location / Safe Notes</div>
+                    <div className="text-xs text-slate-700 mt-0.5 whitespace-pre-wrap">
+                      {previewDoc.notes}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 overflow-auto p-4 bg-slate-100 flex items-center justify-center min-h-[260px]">
                 {previewDoc.mimeType?.startsWith('image/') && previewDoc.fileDataUrl ? (
                   <img
                     src={previewDoc.fileDataUrl}
                     alt={previewDoc.title}
-                    className="max-h-[70dvh] max-w-full rounded-xl object-contain shadow-md"
+                    className="max-h-[60dvh] max-w-full rounded-xl object-contain shadow-md"
                   />
                 ) : (previewDoc.mimeType === 'application/pdf' ||
                     previewDoc.fileName?.toLowerCase().endsWith('.pdf')) &&
@@ -1289,13 +1346,13 @@ Notes: ${emNotes || 'None'}`;
                   <iframe
                     src={previewDoc.fileDataUrl}
                     title={previewDoc.title}
-                    className="w-full h-[68dvh] rounded-xl bg-white border border-slate-200"
+                    className="w-full h-[58dvh] rounded-xl bg-white border border-slate-200"
                   />
                 ) : (previewDoc.mimeType?.startsWith('text/') ||
                     previewDoc.fileName?.toLowerCase().endsWith('.txt') ||
                     previewDoc.fileName?.toLowerCase().endsWith('.csv')) &&
                   previewDoc.fileDataUrl ? (
-                  <pre className="w-full h-[60dvh] overflow-auto p-4 rounded-xl bg-white border border-slate-200 text-xs font-mono text-slate-800 whitespace-pre-wrap">
+                  <pre className="w-full h-[52dvh] overflow-auto p-4 rounded-xl bg-white border border-slate-200 text-xs font-mono text-slate-800 whitespace-pre-wrap">
                     {decodeTextFromDataUrl(previewDoc.fileDataUrl) || 'Unable to decode text preview.'}
                   </pre>
                 ) : (
@@ -1305,7 +1362,9 @@ Notes: ${emNotes || 'None'}`;
                       {previewDoc.fileName || previewDoc.title}
                     </div>
                     <p className="text-xs text-slate-500">
-                      Direct inline preview is not available for this binary format. Use Download to open in your device viewer.
+                      {previewDoc.fileDataUrl
+                        ? 'Direct inline preview is not available for this binary format. Use Download to open in your device viewer.'
+                        : 'No file attached to this vaulted record yet. Click Edit above to attach a PDF, image, or document file.'}
                     </p>
                     {previewDoc.fileDataUrl && (
                       <button
