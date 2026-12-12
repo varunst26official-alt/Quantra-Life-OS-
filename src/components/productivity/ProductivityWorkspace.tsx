@@ -397,53 +397,53 @@ export const ProductivityWorkspace: React.FC = () => {
         </article>
       </div>
 
-      {/* 3. Sub-Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-[#e4e9f1] pb-2 text-xs font-bold overflow-x-auto scrollbar-none whitespace-nowrap w-full max-w-full min-w-0">
+      {/* 3. Sub-Tab Navigation (All sections visible without horizontal scroll) */}
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 border-b border-[#e4e9f1] pb-2.5 text-xs font-bold w-full max-w-full min-w-0">
         <button
           onClick={() => setSubTab('TASKS')}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`relative px-3 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
             subTab === 'TASKS'
               ? 'bg-[#5574d9] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <CheckSquare className="w-3.5 h-3.5" />
-          <span>Task Checklist & Priorities</span>
+          <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Tasks &amp; Priorities</span>
         </button>
         <button
           onClick={() => setSubTab('HABITS')}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`relative px-3 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
             subTab === 'HABITS'
               ? 'bg-[#5574d9] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <Flame className="w-3.5 h-3.5" />
-          <span>Daily Habit Routines ({habits.length})</span>
+          <Flame className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Habits ({habits.length})</span>
         </button>
         <button
           onClick={() => {
             setSubTab('FOCUS_TIMER');
             scrollToSection('focus-stopwatch-section');
           }}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`relative px-3 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
             subTab === 'FOCUS_TIMER'
               ? 'bg-[#5574d9] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <BrainCircuit className="w-3.5 h-3.5" />
-          <span>Deep Work Focus Timer</span>
+          <BrainCircuit className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Focus Timer</span>
         </button>
         <button
           onClick={() => {
             setSubTab('CALENDAR');
             scrollToSection('unified-calendar');
           }}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`relative px-3 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
             subTab === 'CALENDAR'
               ? 'bg-[#5574d9] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
           <CalendarIcon className="w-3.5 h-3.5" />

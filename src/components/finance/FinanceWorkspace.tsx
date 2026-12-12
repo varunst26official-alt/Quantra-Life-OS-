@@ -138,8 +138,8 @@ export const FinanceWorkspace: React.FC<FinanceWorkspaceProps> = ({
           })}
         </div>
 
-        {/* Desktop Navigation Pills */}
-        <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto p-1.5 bg-white border border-[#e4e9f1] rounded-2xl shadow-xs scrollbar-none w-full sm:w-auto min-w-0 max-w-full scroll-smooth">
+        {/* Desktop Navigation Pills (Wrap cleanly without horizontal scrollbar) */}
+        <div className="hidden sm:flex flex-wrap items-center gap-1.5 p-1.5 bg-white border border-[#e4e9f1] rounded-2xl shadow-xs w-full sm:w-auto min-w-0 max-w-full">
           {destinations.map((dest) => {
             const Icon = dest.icon;
             const isActive = activeDest === dest.id;
@@ -165,7 +165,7 @@ export const FinanceWorkspace: React.FC<FinanceWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setIsIngestionOpen(true)}
-            className="w-full sm:w-auto px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700 text-white text-xs font-extrabold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+            className="w-full sm:w-auto px-3 sm:px-4 py-2.5 rounded-xl bg-[#17365d] hover:bg-[#1e4679] text-white text-xs font-extrabold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
           >
             <Zap className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
             <span className="hidden sm:inline">Import Statement</span>

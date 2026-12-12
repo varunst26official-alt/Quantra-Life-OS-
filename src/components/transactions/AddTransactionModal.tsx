@@ -25,7 +25,7 @@ import {
   cleanNumericInputString,
 } from '@/utils/formatters';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 
 type ModalMode = 'FIXED_ASSET' | 'EXPENSE' | 'INCOME';
 
@@ -35,6 +35,7 @@ interface AddTransactionModalProps {
 }
 
 export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen, onClose }) => {
+  const dragControls = useDragControls();
   const { overlayProps, contentProps } = useModalDismiss(isOpen, onClose, 'record-trade');
   const {
     currency,
@@ -135,15 +136,32 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
     >
       <motion.div
         {...contentProps}
-        initial={{ scale: 0.96, opacity: 0, y: 24 }}
+        drag="y"
+        dragControls={dragControls}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.04, bottom: 0.55 }}
+        onDragEnd={(_e, info) => {
+          if (info.offset.y > 110 || info.velocity.y > 480) {
+            onClose();
+          }
+        }}
+        initial={{ scale: 0.98, opacity: 0, y: 72 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.96, opacity: 0, y: 24 }}
-        transition={{ duration: 0.2 }}
-        className="w-full max-w-2xl max-h-[min(90vh,calc(100dvh-1rem))] sm:max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-[#e8e0d1] bg-white shadow-2xl overflow-hidden cursor-default"
+        exit={{ scale: 0.98, opacity: 0, y: '100%' }}
+        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+        className="w-full max-w-2xl h-[96dvh] sm:h-auto sm:min-h-[80vh] sm:max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-[#e8e0d1] bg-white shadow-2xl overflow-hidden cursor-default"
       >
         {/* Mobile Drawer Top Drag Bar & Header (Sticky Top Zone) */}
-        <div className="shrink-0 p-4 sm:p-6 pb-3 border-b border-[#e8e0d1] space-y-3 bg-white">
-          <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden shrink-0 mb-1" />
+        <div
+          onPointerDown={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target && target.closest('button, input, select, a')) return;
+            dragControls.start(e);
+          }}
+          className="shrink-0 p-4 sm:p-6 pb-3 border-b border-[#e8e0d1] space-y-3 bg-white touch-none select-none"
+        >
+          <div className="w-12 h-1.5 bg-slate-300 hover:bg-slate-400 rounded-full mx-auto shrink-0 mb-1 cursor-grab active:cursor-grabbing" />
 
           {/* Header */}
           <div className="flex items-center justify-between">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLifeOSStore } from '@/stores/lifeosStore';
 import { UserAdaptiveInputs, computeAdaptiveBlueprint, WORKOUT_STYLE_OPTIONS, WorkoutStyle } from '@/services/adaptiveLifeEngine';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { CustomSelect } from '@/components/ui/CustomSelect';
 import {
   Sparkles,
   X,
@@ -9,6 +10,12 @@ import {
   Apple,
   Activity,
   DollarSign,
+  User,
+  Flame,
+  Gauge,
+  Utensils,
+  Clock,
+  ShieldCheck,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -99,34 +106,34 @@ export const AdaptiveBlueprintModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Modal Subtabs (Inputs vs Live Scientific Preview) */}
-        <div className="flex items-center gap-4 px-4 sm:px-6 pt-4 border-b border-[#e4e9f1] shrink-0 bg-[#faf8f5] overflow-x-auto scrollbar-none whitespace-nowrap">
+        {/* Modal Subtabs (All visible without horizontal scroll) */}
+        <div className="grid grid-cols-2 gap-2 px-4 sm:px-6 pt-3 border-b border-[#e4e9f1] shrink-0 bg-[#faf8f5]">
           <button
             type="button"
             onClick={() => setActiveTab('PARAMETERS')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-3 text-[11px] sm:text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
               activeTab === 'PARAMETERS'
                 ? 'border-[#a47b3c] text-[#a47b3c]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>1. Your Biological & Life Parameters</span>
+            <Activity className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">1. Life Parameters</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('PREVIEW')}
-            className={`pb-3 text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-3 text-[11px] sm:text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
               activeTab === 'PREVIEW'
                 ? 'border-[#a47b3c] text-[#a47b3c]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>2. Live Generated Blueprint Preview</span>
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">2. Blueprint Preview</span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                 hasPhysicalMetrics
                   ? 'bg-[#f5eee3] text-[#a47b3c]'
                   : 'bg-slate-100 text-slate-500'
@@ -164,17 +171,16 @@ export const AdaptiveBlueprintModal: React.FC = () => {
 
                 <div>
                   <label className="block mb-1 text-slate-600">Biological Sex</label>
-                  <select
+                  <CustomSelect
                     value={formInputs.gender || ''}
-                    onChange={(e) =>
-                      setFormInputs({ ...formInputs, gender: e.target.value as any })
-                    }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Biological Sex...</option>
-                    <option value="MALE">Male (Mifflin +5)</option>
-                    <option value="FEMALE">Female (Mifflin -161)</option>
-                  </select>
+                    onChange={(val) => setFormInputs({ ...formInputs, gender: val as any })}
+                    placeholder="Select Biological Sex..."
+                    leadingIcon={<User className="w-4 h-4 text-[#a47b3c]" />}
+                    options={[
+                      { value: 'MALE', label: 'Male (Mifflin +5)', icon: <User className="w-3.5 h-3.5" /> },
+                      { value: 'FEMALE', label: 'Female (Mifflin -161)', icon: <User className="w-3.5 h-3.5" /> },
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -221,117 +227,113 @@ export const AdaptiveBlueprintModal: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block mb-1 text-slate-600">Primary Fitness & Body Goal</label>
-                  <select
+                  <CustomSelect
                     value={formInputs.fitnessGoal || ''}
-                    onChange={(e) =>
-                      setFormInputs({ ...formInputs, fitnessGoal: e.target.value as any })
-                    }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Primary Goal...</option>
-                    <option value="FAT_LOSS">Fat Loss & Muscle Preservation (20% Deficit)</option>
-                    <option value="MUSCLE_HYPERTROPHY">Muscle Hypertrophy & Strength (10% Lean Surplus)</option>
-                    <option value="ATHLETIC_CONDITIONING">Athletic Conditioning & VO2 Max (Maintenance)</option>
-                    <option value="HEALTHY_LONGEVITY">Healthy Longevity & Mobility (Maintenance)</option>
-                  </select>
+                    onChange={(val) => setFormInputs({ ...formInputs, fitnessGoal: val as any })}
+                    placeholder="Select Primary Goal..."
+                    leadingIcon={<Flame className="w-4 h-4 text-rose-500" />}
+                    options={[
+                      { value: 'FAT_LOSS', label: 'Fat Loss & Muscle Preservation', description: '20% Deficit', icon: <Flame className="w-3.5 h-3.5 text-rose-500" /> },
+                      { value: 'MUSCLE_HYPERTROPHY', label: 'Muscle Hypertrophy & Strength', description: '10% Lean Surplus', icon: <Dumbbell className="w-3.5 h-3.5 text-indigo-600" /> },
+                      { value: 'ATHLETIC_CONDITIONING', label: 'Athletic Conditioning & VO2 Max', description: 'Maintenance', icon: <Activity className="w-3.5 h-3.5 text-amber-600" /> },
+                      { value: 'HEALTHY_LONGEVITY', label: 'Healthy Longevity & Mobility', description: 'Maintenance', icon: <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block mb-1 text-slate-600">Training Intensity Level</label>
-                  <select
+                  <CustomSelect
                     value={formInputs.intensityLevel || ''}
-                    onChange={(e) =>
-                      setFormInputs({ ...formInputs, intensityLevel: e.target.value as any })
-                    }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Intensity Level...</option>
-                    <option value="BEGINNER_LIGHT">Beginner / Low Impact (1.25 PAL · 3 Days/Wk)</option>
-                    <option value="MODERATE_FITNESS">Moderate Fitness Enthusiast (1.55 PAL · 4 Days/Wk)</option>
-                    <option value="HIGH_INTENSITY">High-Intensity Athlete (1.725 PAL · 4-5 Days/Wk)</option>
-                    <option value="MAX_BEAST">Maximum Beast Mode (1.90 PAL · 5-6 Days/Wk)</option>
-                  </select>
+                    onChange={(val) => setFormInputs({ ...formInputs, intensityLevel: val as any })}
+                    placeholder="Select Intensity Level..."
+                    leadingIcon={<Gauge className="w-4 h-4 text-[#a47b3c]" />}
+                    options={[
+                      { value: 'BEGINNER_LIGHT', label: 'Beginner / Low Impact', description: '1.25 PAL · 3 Days/Wk', icon: <Gauge className="w-3.5 h-3.5 text-emerald-600" /> },
+                      { value: 'MODERATE_FITNESS', label: 'Moderate Fitness Enthusiast', description: '1.55 PAL · 4 Days/Wk', icon: <Gauge className="w-3.5 h-3.5 text-sky-600" /> },
+                      { value: 'HIGH_INTENSITY', label: 'High-Intensity Athlete', description: '1.725 PAL · 4-5 Days/Wk', icon: <Gauge className="w-3.5 h-3.5 text-amber-600" /> },
+                      { value: 'MAX_BEAST', label: 'Maximum Beast Mode', description: '1.90 PAL · 5-6 Days/Wk', icon: <Gauge className="w-3.5 h-3.5 text-rose-600" /> },
+                    ]}
+                  />
                 </div>
               </div>
 
               {/* Row 2b: Workout Style & Equipment */}
               <div>
                 <label className="block mb-1 text-slate-600">Workout Style & Equipment</label>
-                <select
+                <CustomSelect
                   value={formInputs.workoutStyle || 'COMMERCIAL_GYM'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setFormInputs({
                       ...formInputs,
-                      workoutStyle: e.target.value as WorkoutStyle,
+                      workoutStyle: val as WorkoutStyle,
                       homeEquipment:
-                        e.target.value === 'HOME_GYM' && (!formInputs.homeEquipment || formInputs.homeEquipment.length === 0)
+                        val === 'HOME_GYM' && (!formInputs.homeEquipment || formInputs.homeEquipment.length === 0)
                           ? ['DUMBBELLS', 'ADJUSTABLE_BENCH', 'FITNESS_BIKE', 'FLOOR_MAT']
                           : formInputs.homeEquipment,
                     })
                   }
-                  className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                >
-                  {WORKOUT_STYLE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  leadingIcon={<Dumbbell className="w-4 h-4 text-[#d45b73]" />}
+                  options={WORKOUT_STYLE_OPTIONS.map((opt) => ({
+                    value: opt.id,
+                    label: opt.label,
+                    icon: <Dumbbell className="w-3.5 h-3.5 text-[#d45b73]" />,
+                  }))}
+                />
               </div>
 
               {/* Row 3: Nutrition & Productivity */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block mb-1 text-slate-600">Dietary Preference</label>
-                  <select
+                  <CustomSelect
                     value={formInputs.dietaryPreference || ''}
-                    onChange={(e) =>
-                      setFormInputs({ ...formInputs, dietaryPreference: e.target.value as any })
-                    }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Dietary Preference...</option>
-                    <option value="BALANCED_NON_VEG">Balanced Non-Vegetarian (Eggs, Chicken, Salmon)</option>
-                    <option value="VEGETARIAN">Vegetarian (Paneer, Soya, Dal, Sprouts)</option>
-                    <option value="VEGAN">100% Plant-Based Vegan (Tofu, Tempeh, Legumes)</option>
-                    <option value="EGGETARIAN">High-Protein Eggetarian (Eggs, Paneer, Whey)</option>
-                    <option value="KETO">Low-Carb Ketogenic (Healthy Fats, Greens)</option>
-                  </select>
+                    onChange={(val) => setFormInputs({ ...formInputs, dietaryPreference: val as any })}
+                    placeholder="Select Dietary Preference..."
+                    leadingIcon={<Utensils className="w-4 h-4 text-emerald-600" />}
+                    options={[
+                      { value: 'BALANCED_NON_VEG', label: 'Balanced Non-Veg', description: 'Eggs, Chicken, Salmon', icon: <Utensils className="w-3.5 h-3.5 text-orange-600" /> },
+                      { value: 'VEGETARIAN', label: 'Vegetarian', description: 'Paneer, Soya, Dal, Sprouts', icon: <Apple className="w-3.5 h-3.5 text-emerald-600" /> },
+                      { value: 'VEGAN', label: '100% Plant-Based Vegan', description: 'Tofu, Tempeh, Legumes', icon: <Apple className="w-3.5 h-3.5 text-green-600" /> },
+                      { value: 'EGGETARIAN', label: 'High-Protein Eggetarian', description: 'Eggs, Paneer, Whey', icon: <Utensils className="w-3.5 h-3.5 text-amber-600" /> },
+                      { value: 'KETO', label: 'Low-Carb Ketogenic', description: 'Healthy Fats, Greens', icon: <Flame className="w-3.5 h-3.5 text-rose-600" /> },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block mb-1 text-slate-600">Daily Work & Focus Availability</label>
-                  <select
-                    value={formInputs.workHoursPerDay ?? ''}
-                    onChange={(e) =>
+                  <CustomSelect
+                    value={formInputs.workHoursPerDay !== undefined && formInputs.workHoursPerDay !== '' ? String(formInputs.workHoursPerDay) : ''}
+                    onChange={(val) =>
                       setFormInputs({
                         ...formInputs,
-                        workHoursPerDay: e.target.value === '' ? '' : Number(e.target.value),
+                        workHoursPerDay: val === '' ? '' : Number(val),
                       })
                     }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Daily Work Hours...</option>
-                    <option value={4}>4 Hours (Part-time / Side Hustle)</option>
-                    <option value={8}>8 Hours (Standard Full-Time Professional)</option>
-                    <option value={10}>10 Hours (High-Output Executive / Founder)</option>
-                  </select>
+                    placeholder="Select Daily Work Hours..."
+                    leadingIcon={<Clock className="w-4 h-4 text-indigo-600" />}
+                    options={[
+                      { value: '4', label: '4 Hours / Day', description: 'Part-time / Side Hustle', icon: <Clock className="w-3.5 h-3.5 text-sky-600" /> },
+                      { value: '8', label: '8 Hours / Day', description: 'Standard Full-Time', icon: <Clock className="w-3.5 h-3.5 text-indigo-600" /> },
+                      { value: '10', label: '10 Hours / Day', description: 'High-Output Executive', icon: <Clock className="w-3.5 h-3.5 text-purple-600" /> },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block mb-1 text-slate-600">Financial Risk Profile</label>
-                  <select
+                  <CustomSelect
                     value={formInputs.riskProfile || ''}
-                    onChange={(e) =>
-                      setFormInputs({ ...formInputs, riskProfile: e.target.value as any })
-                    }
-                    className="w-full h-10 px-3 rounded-xl bg-[#faf8f5] border border-[#e4e9f1] text-xs font-bold text-slate-900 focus:border-[#a47b3c] focus:bg-white focus:outline-hidden cursor-pointer"
-                  >
-                    <option value="" disabled>Select Risk Profile...</option>
-                    <option value="AGGRESSIVE">Aggressive Growth (70-80% Equities)</option>
-                    <option value="BALANCED">Balanced Wealth Builder (55% Equities, 25% Debt)</option>
-                    <option value="CONSERVATIVE">Conservative Capital Preservation (35% Equities)</option>
-                  </select>
+                    onChange={(val) => setFormInputs({ ...formInputs, riskProfile: val as any })}
+                    placeholder="Select Risk Profile..."
+                    leadingIcon={<ShieldCheck className="w-4 h-4 text-emerald-700" />}
+                    options={[
+                      { value: 'AGGRESSIVE', label: 'Aggressive Growth', description: '70-80% Equities', icon: <DollarSign className="w-3.5 h-3.5 text-rose-600" /> },
+                      { value: 'BALANCED', label: 'Balanced Wealth Builder', description: '55% Equities, 25% Debt', icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> },
+                      { value: 'CONSERVATIVE', label: 'Conservative Preservation', description: '35% Equities', icon: <ShieldCheck className="w-3.5 h-3.5 text-sky-600" /> },
+                    ]}
+                  />
                 </div>
               </div>
 

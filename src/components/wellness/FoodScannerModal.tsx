@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import {
   Camera,
   ScanBarcode,
@@ -65,6 +65,7 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   onClose,
   onSaveMeals,
 }) => {
+  const dragControls = useDragControls();
   const [mode, setMode] = useState<'PHOTO' | 'BARCODE' | 'LABEL'>(initialMode);
   const [mealType, setMealType] = useState<MealType>(defaultMealType);
 
@@ -313,14 +314,31 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
         }}
       >
         <motion.div
-          initial={{ opacity: 0, y: 56, scale: 0.98 }}
+          drag="y"
+          dragControls={dragControls}
+          dragListener={false}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.04, bottom: 0.55 }}
+          onDragEnd={(_e, info) => {
+            if (info.offset.y > 110 || info.velocity.y > 480) {
+              stopCamera();
+              onClose();
+            }
+          }}
+          initial={{ opacity: 0, y: 72, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 56, scale: 0.98 }}
+          exit={{ opacity: 0, y: '100%', scale: 0.98 }}
           transition={{ type: 'spring', damping: 28, stiffness: 320 }}
           onClick={(e) => e.stopPropagation()}
-          className="bg-white w-full sm:max-w-2xl h-[96dvh] sm:h-auto sm:min-h-[78vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="bg-white w-full sm:max-w-2xl h-[96dvh] sm:h-auto sm:min-h-[80vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
-          <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto mt-2.5 sm:hidden shrink-0" />
+          <div
+            onPointerDown={(e) => dragControls.start(e)}
+            title="Pull down to close"
+            className="shrink-0 pt-3 pb-1.5 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none"
+          >
+            <div className="w-12 h-1.5 bg-slate-300 hover:bg-slate-400 rounded-full transition-colors" />
+          </div>
           <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 pb-safe-bottom">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">

@@ -67,6 +67,10 @@ export interface DocumentItem {
   status: 'ACTIVE' | 'EXPIRING_SOON' | 'EXPIRED';
   authority: string;
   notes?: string;
+  fileName?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+  fileDataUrl?: string;
 }
 
 // Phase 2: Fitness & Workout Entities

@@ -382,7 +382,7 @@ export const CommunityWorkspace: React.FC = () => {
         {/* Controls: League Switcher + Section Category Filters */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           {/* League Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5 pb-1">
             <button
               onClick={() => setSelectedLeague('ALL')}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -421,7 +421,7 @@ export const CommunityWorkspace: React.FC = () => {
           </div>
 
           {/* Sectional Specialty Filter */}
-          <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none bg-slate-100 p-1 rounded-2xl">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-2xl">
             <button
               onClick={() => setActiveCategoryFilter('OVERALL')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${

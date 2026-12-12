@@ -26,6 +26,7 @@ import {
 import { LifeOSCategory, PriorityLevel } from '@/types/lifeos';
 import { CashFlowVisualizationCard } from '@/components/finance/CashFlowVisualizationCard';
 import { useAuthStore } from '@/stores/authStore';
+import { STAGGER_CONTAINER, FADE_SLIDE_UP } from '@/utils/motionPresets';
 
 export const LifeOverviewWorkspace: React.FC = () => {
   const {
@@ -314,7 +315,12 @@ export const LifeOverviewWorkspace: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <motion.div
+          variants={STAGGER_CONTAINER}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
           {overviewData.sections.map((sec) => {
             const statusBadge: Record<SectionStatus, { label: string; cls: string }> = {
               completed: { label: 'Completed', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -337,11 +343,14 @@ export const LifeOverviewWorkspace: React.FC = () => {
                 : ShieldCheck;
 
             return (
-              <button
+              <motion.button
                 key={sec.sectionName}
+                variants={FADE_SLIDE_UP}
+                whileHover={{ y: -3 }}
+                whileTap={{ scale: 0.985 }}
                 type="button"
                 onClick={() => setCurrentSection(sec.sectionId)}
-                className="text-left bg-white border border-[#e4e9f1] hover:border-[#17365d]/35 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all cursor-pointer space-y-3"
+                className="text-left bg-white border border-[#e4e9f1] hover:border-[#17365d]/35 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-shadow cursor-pointer space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -381,10 +390,10 @@ export const LifeOverviewWorkspace: React.FC = () => {
                     style={{ width: `${sec.progressPercentage ?? 0}%` }}
                   />
                 </div>
-              </button>
+              </motion.button>
             );
           })}
-        </div>
+        </motion.div>
       </section>
 
       {/* 4. Interactive Quick-Action Drawer Bar */}
@@ -512,7 +521,7 @@ export const LifeOverviewWorkspace: React.FC = () => {
             </div>
 
             {/* Category Filter Pills */}
-            <div className="flex items-center gap-1.5 py-3 overflow-x-auto scrollbar-none text-[10px] font-bold">
+            <div className="flex flex-wrap items-center gap-1.5 py-3 text-[10px] font-bold">
               {['ALL', 'FINANCE', 'WELLNESS', 'PRODUCTIVITY', 'LEARNING', 'LIFEADMIN'].map((cat) => (
                 <button
                   key={cat}

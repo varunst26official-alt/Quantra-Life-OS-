@@ -11,8 +11,12 @@ export type ExercisePoseKey =
   | 'row'
   | 'pulldown'
   | 'squat'
+  | 'leg_press'
+  | 'calf_raise'
+  | 'glute_bridge'
   | 'split_squat'
   | 'rdl'
+  | 'farmer_carry'
   | 'curl'
   | 'tricep'
   | 'pushup'
@@ -20,6 +24,7 @@ export type ExercisePoseKey =
   | 'bike'
   | 'walk_run'
   | 'hiit_floor'
+  | 'mountain_climber'
   | 'rowing'
   | 'swimming'
   | 'boxing';
@@ -30,12 +35,17 @@ export function resolveExercisePoseKey(exerciseName: string): ExercisePoseKey {
   if (n.includes('bike') || n.includes('cycling')) return 'bike';
   if (n.includes('swim')) return 'swimming';
   if (n.includes('box')) return 'boxing';
-  if (n.includes('jumping jack') || n.includes('jump rope') || n.includes('mountain climber') || n.includes('hiit') || n.includes('sprint') || n.includes('sled')) return 'hiit_floor';
-  if (n.includes('farmer') || n.includes('carry') || n.includes('carries')) return 'rdl';
-  if (n.includes('walk') || n.includes('treadmill') || n.includes('run') || n.includes('jog') || n.includes('stair') || n.includes('elliptical') || n.includes('march')) return 'walk_run';
+  if (n.includes('mountain climber')) return 'mountain_climber';
+  if (n.includes('jumping jack') || n.includes('jump rope') || n.includes('hiit') || n.includes('sprint') || n.includes('sled')) return 'hiit_floor';
+  if (n.includes('farmer') || n.includes('carry') || n.includes('carries')) return 'farmer_carry';
   if (n.includes('bulgarian') || n.includes('lunge') || n.includes('step-up') || n.includes('step up')) return 'split_squat';
+  if (n.includes('walk') || n.includes('treadmill') || n.includes('run') || n.includes('jog') || n.includes('stair') || n.includes('elliptical') || n.includes('march')) return 'walk_run';
+  if (n.includes('bridge') || n.includes('hip thrust')) return 'glute_bridge';
+  if (n.includes('leg press') || n.includes('leg extension')) return 'leg_press';
+  if (n.includes('calf')) return 'calf_raise';
+  if (n.includes('mobility') || n.includes('stretch')) return 'plank';
   if (n.includes('leg curl') || n.includes('hamstring') || n.includes('rdl') || n.includes('romanian') || n.includes('deadlift') || n.includes('swing')) return 'rdl';
-  if (n.includes('squat') || n.includes('leg press') || n.includes('leg extension') || n.includes('thruster') || n.includes('calf')) return 'squat';
+  if (n.includes('squat') || n.includes('thruster')) return 'squat';
   if (n.includes('tricep') || n.includes('skull') || n.includes('pushdown')) return 'tricep';
   if (n.includes('curl')) return 'curl';
   if (n.includes('face pull') || n.includes('rear delt') || n.includes('y-t-w') || n.includes('snow angel')) return 'face_pull';
@@ -45,7 +55,7 @@ export function resolveExercisePoseKey(exerciseName: string): ExercisePoseKey {
   if (n.includes('shoulder press') || n.includes('overhead') || n.includes('military press')) return 'shoulder_press';
   if (n.includes('push-up') || n.includes('pushup')) return 'pushup';
   if (n.includes('bench press') || n.includes('chest press') || n.includes('hex press') || n.includes('fly') || n.includes('dumbbell press')) return 'bench_press';
-  if (n.includes('plank') || n.includes('bridge') || n.includes('hip thrust') || n.includes('core') || n.includes('deadbug') || n.includes('hollow') || n.includes('bird-dog') || n.includes('leg / knee raise') || n.includes('mobility') || n.includes('stretch')) return 'plank';
+  if (n.includes('plank') || n.includes('core') || n.includes('deadbug') || n.includes('hollow') || n.includes('bird-dog') || n.includes('leg / knee raise')) return 'plank';
   return 'bench_press';
 }
 
@@ -57,12 +67,17 @@ const POSE_LABELS: Record<ExercisePoseKey, { title: string; cue: string; bg: str
   row: { title: 'Dumbbell Row Form', cue: 'Neutral spine, drive elbows back toward hip pocket.', bg: 'from-emerald-50 to-teal-50' },
   pulldown: { title: 'Vertical Pull Form', cue: 'Depress shoulders first, pull to upper chest.', bg: 'from-teal-50 to-cyan-50' },
   squat: { title: 'Squat Form', cue: 'Chest proud, knees track over toes, sit hips deep.', bg: 'from-rose-50 to-pink-50' },
+  leg_press: { title: 'Leg Press Form', cue: 'Keep lower back flat on pad, press through heels without locking knees.', bg: 'from-rose-50 to-amber-50' },
+  calf_raise: { title: 'Standing Calf Raise Form', cue: 'Full stretch at bottom, pause 1s on peak tiptoe contraction.', bg: 'from-amber-50 to-emerald-50' },
+  glute_bridge: { title: 'Glute Bridge / Hip Thrust', cue: 'Drive through heels, squeeze glutes at top without arching lower back.', bg: 'from-rose-50 to-purple-50' },
   split_squat: { title: 'Split Squat / Lunge Form', cue: 'Upright torso, lower back knee softly, drive front heel.', bg: 'from-violet-50 to-purple-50' },
   rdl: { title: 'Hip Hinge (RDL) Form', cue: 'Soft knees, push hips back, keep weights close to shins.', bg: 'from-amber-50 to-yellow-50' },
+  farmer_carry: { title: 'Farmer Walk Carry Form', cue: 'Tall posture, shoulders packed down, brace core as you walk.', bg: 'from-emerald-50 to-teal-50' },
   curl: { title: 'Bicep Curl Form', cue: 'Pin elbows to sides, curl smoothly without swinging.', bg: 'from-sky-50 to-blue-50' },
   tricep: { title: 'Tricep Extension Form', cue: 'Lock upper arms in place, extend forearms fully.', bg: 'from-indigo-50 to-blue-50' },
   pushup: { title: 'Push-Up Form', cue: 'Straight plank line, elbows at 45°, full chest range.', bg: 'from-rose-50 to-orange-50' },
   plank: { title: 'Core & Mat Form', cue: 'Tight glutes and abs, neutral neck, steady breathing.', bg: 'from-emerald-50 to-sky-50' },
+  mountain_climber: { title: 'Mountain Climbers Form', cue: 'Plank shoulders stacked over wrists, drive knees swiftly toward chest.', bg: 'from-orange-50 to-rose-50' },
   bike: { title: 'Fitness Bike Posture', cue: 'Relaxed shoulders, smooth 75–90 RPM pedal stroke.', bg: 'from-sky-50 to-indigo-50' },
   walk_run: { title: 'Stride & Pace Form', cue: 'Tall posture, rhythmic arm swing, midfoot landing.', bg: 'from-amber-50 to-emerald-50' },
   hiit_floor: { title: 'Floor Cardio Form', cue: 'Light balls-of-feet landing, tight core, steady rhythm.', bg: 'from-orange-50 to-rose-50' },
@@ -354,11 +369,16 @@ const REALISTIC_EXERCISE_IMAGES: Partial<Record<ExercisePoseKey, string>> = {
   bench_press: '/exercises/bench_press.jpg',
   shoulder_press: '/exercises/shoulder_press.jpg',
   lateral_raise: '/exercises/lateral_raise.jpg',
+  face_pull: '/exercises/face_pull.jpg',
   row: '/exercises/row.jpg',
   pulldown: '/exercises/pulldown.jpg',
   squat: '/exercises/squat.jpg',
+  leg_press: '/exercises/leg_press.jpg',
+  calf_raise: '/exercises/calf_raise.jpg',
+  glute_bridge: '/exercises/glute_bridge.jpg',
   split_squat: '/exercises/split_squat.jpg',
   rdl: '/exercises/rdl.jpg',
+  farmer_carry: '/exercises/farmer_carry.jpg',
   curl: '/exercises/curl.jpg',
   tricep: '/exercises/tricep.jpg',
   pushup: '/exercises/pushup.jpg',
@@ -366,6 +386,7 @@ const REALISTIC_EXERCISE_IMAGES: Partial<Record<ExercisePoseKey, string>> = {
   bike: '/exercises/bike.jpg',
   walk_run: '/exercises/walk_run.jpg',
   hiit_floor: '/exercises/hiit_floor.jpg',
+  mountain_climber: '/exercises/mountain_climber.jpg',
   rowing: '/exercises/rowing.jpg',
   swimming: '/exercises/swimming.jpg',
   boxing: '/exercises/boxing.jpg',

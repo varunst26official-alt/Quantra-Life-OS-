@@ -238,7 +238,7 @@ export const BankStatementManager: React.FC<BankStatementManagerProps> = ({
       </motion.div>
 
       {/* 2. Account Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex flex-wrap items-center gap-2 pb-1">
         <button
           onClick={() => setSelectedAccount('ALL')}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${

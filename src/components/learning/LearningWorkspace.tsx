@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLifeOSStore } from '@/stores/lifeosStore';
 import { SectionHero } from '@/components/layout/SectionHero';
+import { CustomSelect } from '@/components/ui/CustomSelect';
+import { Code2, TrendingUp, HeartPulse, Briefcase, Palette } from 'lucide-react';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import {
   BookOpen,
@@ -277,43 +279,43 @@ export const LearningWorkspace: React.FC = () => {
         </article>
       </div>
 
-      {/* 3. Sub-Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-[#e4e9f1] pb-2 text-xs font-bold overflow-x-auto scrollbar-none whitespace-nowrap w-full max-w-full min-w-0">
+      {/* 3. Sub-Tab Navigation (All sections visible without horizontal scroll) */}
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 border-b border-[#e4e9f1] pb-2.5 text-xs font-bold w-full max-w-full min-w-0">
         <button
           onClick={() => setActiveTab('SKILLS')}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-2 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'SKILLS'
               ? 'bg-[#8a5bd6] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <Compass className="w-3.5 h-3.5" />
-          <span>Skill Roadmaps & Goals</span>
+          <Compass className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Skills</span>
         </button>
         <button
           onClick={() => {
             setActiveTab('STUDY_TIMER');
             scrollToSection('study-stopwatch-section');
           }}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-2 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'STUDY_TIMER'
               ? 'bg-[#8a5bd6] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Active Study Stopwatch</span>
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Stopwatch</span>
         </button>
         <button
           onClick={() => setActiveTab('BOOKS')}
-          className={`px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-2 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'BOOKS'
               ? 'bg-[#8a5bd6] text-white shadow-xs'
-              : 'text-[#6f7c91] hover:text-[#243047] hover:bg-white'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
           }`}
         >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Books & Course Vault ({learningBooks.length})</span>
+          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Books ({learningBooks.length})</span>
         </button>
       </div>
 
@@ -408,21 +410,37 @@ export const LearningWorkspace: React.FC = () => {
             </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+          <div className="text-left">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Select Skill Area to Credit:
             </label>
-            <select
+            <CustomSelect
               value={selectedSkillId}
-              onChange={(e) => setSelectedSkillId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-            >
-              {learningItems.map((item) => (
-                <option key={item.id} value={item.id}>
-                  [{item.field}] {item.title}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedSkillId(val)}
+              placeholder="Choose a skill goal..."
+              leadingIcon={<Compass className="w-4 h-4 text-[#8a5bd6]" />}
+              options={learningItems.map((item) => {
+                const fieldLabel = (item.field || '').trim();
+                const fLower = fieldLabel.toLowerCase();
+                const icon = fLower.includes('finance') ? (
+                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                ) : fLower.includes('health') ? (
+                  <HeartPulse className="w-4 h-4 text-rose-500" />
+                ) : fLower.includes('leader') ? (
+                  <Briefcase className="w-4 h-4 text-amber-600" />
+                ) : fLower.includes('design') ? (
+                  <Palette className="w-4 h-4 text-purple-600" />
+                ) : (
+                  <Code2 className="w-4 h-4 text-[#8a5bd6]" />
+                );
+                return {
+                  value: item.id,
+                  label: fieldLabel ? `${item.title} (${fieldLabel})` : item.title,
+                  description: `${item.hoursSpent} / ${item.targetHours} hrs completed`,
+                  icon,
+                };
+              })}
+            />
           </div>
 
           {/* Stopwatch Display */}
@@ -642,11 +660,15 @@ export const LearningWorkspace: React.FC = () => {
                     <label className="block text-slate-700 mb-1">Target Hours</label>
                     <input
                       type="number"
-                      min="5"
+                      min="1"
                       max="1000"
-                      value={targetHours}
-                      onChange={(e) => setTargetHours(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                      placeholder="e.g. 50"
+                      value={targetHours === 0 ? '' : targetHours}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/^0+(?=\d)/, '');
+                        setTargetHours(raw === '' ? 0 : Math.max(0, Number(raw)));
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-[#8a5bd6] focus:outline-none"
                     />
                   </div>
                 </div>

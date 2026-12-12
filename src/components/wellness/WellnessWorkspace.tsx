@@ -2160,7 +2160,7 @@ export const WellnessWorkspace: React.FC = () => {
               </div>
 
               {/* Muscle Filters */}
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-bold scrollbar-none">
+              <div className="flex flex-wrap items-center gap-1 pb-1 text-[10px] font-bold">
                 {['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CARDIO'].map((cat) => (
                   <button
                     key={cat}

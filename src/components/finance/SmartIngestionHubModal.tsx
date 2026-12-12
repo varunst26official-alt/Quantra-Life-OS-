@@ -36,6 +36,7 @@ import {
   isGooglePayStatement,
   normalizeDateToISO,
 } from '@/services/gpayStatementService';
+import { parseReceiptImageFile } from '@/services/receiptOcrService';
 import { IncomeCategory, CalendarEvent } from '@/types/finance';
 import { EXPENSE_CATEGORY_LABELS } from '@/utils/formatters';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -547,17 +548,37 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
     reader.readAsText(file);
   };
 
-  // 1D. Handle Real Receipt / Invoice Image Upload (Camera or Photos)
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // 1D. Handle Real Receipt / Invoice Image Upload (100% Offline Tesseract OCR)
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ').toUpperCase();
-    runSimulatedScan('bank', () => {
-      const parsedSms = `Paid Rs. 850.00 to ${cleanName || 'MERCHANT STORE'} on 29-OCT-2026 via UPI Ref 4291882310.`;
-      handleLoadSampleSms(parsedSms);
-      setSuccessMessage(`Extracted receipt & transaction details from ${file.name}!`);
-    });
+    setIsProcessing(true);
+    setProcessProgress(25);
+    setProcessingStatus(`Running on-device OCR on ${file.name}...`);
+    setSuccessMessage(null);
+
+    try {
+      const res = await parseReceiptImageFile(file);
+      setProcessProgress(100);
+      if (res.ok && res.transaction) {
+        setParsedExpenses([res.transaction]);
+        setParsedHoldings([]);
+        setSelectedIds(new Set([res.transaction.id]));
+        setSuccessMessage(
+          `Extracted ${res.transaction.merchant} (₹${res.transaction.amount.toFixed(2)}) from ${file.name}.`
+        );
+      } else {
+        setParsedExpenses([]);
+        setParsedHoldings([]);
+        setSelectedIds(new Set());
+        setSuccessMessage(
+          res.errorMessage || `Could not parse ${file.name}. This bill/receipt is not parsable.`
+        );
+      }
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // 2. Handle Indian SMS Sample Ingestion
@@ -706,10 +727,10 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 24 }}
         transition={{ type: 'spring', damping: 25, stiffness: 320 }}
-        className="w-full max-w-4xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[min(90vh,calc(100dvh-1rem))] sm:max-h-[92vh] overflow-hidden"
+        className="w-full max-w-4xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col h-[96dvh] sm:h-auto sm:min-h-[82vh] sm:max-h-[92vh] overflow-hidden"
       >
-        {/* Mobile Drag Indicator */}
-        <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden shrink-0 my-2.5" />
+        {/* Drag Indicator */}
+        <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto shrink-0 my-2.5" />
 
         {/* Top Header */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
@@ -731,8 +752,8 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Navigation - Horizontally scrollable on mobile */}
-        <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-slate-100 flex items-center gap-2 bg-white overflow-x-auto scrollbar-none whitespace-nowrap">
+        {/* Tab Navigation (All tabs visible without horizontal scroll) */}
+        <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-slate-100 grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 bg-white">
           <button
             onClick={() => setActiveTab('statements')}
             className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-heading font-bold text-xs sm:text-sm transition-all cursor-pointer shrink-0 ${
