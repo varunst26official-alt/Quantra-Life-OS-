@@ -503,25 +503,33 @@ export async function lookupBarcodeOnline(barcode: string): Promise<BarcodeProdu
   const cached = readCachedBarcode(cleaned);
   if (cached) return cached;
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleaned)}.json`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timer);
+  const candidatesToTry = [cleaned];
+  // If user typed 12 digits starting with 901... (dropped leading '8' from Indian 890... EAN-13)
+  if (/^90\d{10}$/.test(cleaned)) {
+    candidatesToTry.push(`8${cleaned}`);
+  }
 
-    if (res.ok) {
-      const json = await res.json();
-      const parsed = parseOpenFoodFactsProduct(json, cleaned);
-      if (parsed.found) {
-        writeCachedBarcode(cleaned, parsed);
-        return parsed;
+  for (const candidateCode of candidatesToTry) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(candidateCode)}.json`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const json = await res.json();
+        const parsed = parseOpenFoodFactsProduct(json, candidateCode);
+        if (parsed.found) {
+          writeCachedBarcode(cleaned, parsed);
+          return parsed;
+        }
       }
+    } catch {
+      // fall through
     }
-  } catch {
-    // fall through to backend USDA secondary lookup
   }
 
   // Secondary backend lookup (USDA FoodData Central if configured on server)

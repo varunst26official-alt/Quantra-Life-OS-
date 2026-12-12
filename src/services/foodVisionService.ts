@@ -400,12 +400,17 @@ async function getOnnxSessionAndMeta() {
   }
 
   const ort = await import('onnxruntime-web');
-  ort.env.wasm.wasmPaths = './ort/';
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : '';
+  ort.env.wasm.wasmPaths = `${origin}/ort/`;
   ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
 
   const [metaRes, session] = await Promise.all([
-    fetch('./models/quantra-food-labels.json'),
-    ort.InferenceSession.create('./models/quantra-food-classifier.onnx', {
+    fetch(`${origin}/models/quantra-food-labels.json`),
+    ort.InferenceSession.create(`${origin}/models/quantra-food-classifier.onnx`, {
       executionProviders: ['wasm'],
     }),
   ]);
