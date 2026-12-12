@@ -1,26 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFinanceStore } from '@/stores/financeStore';
 import {
   X,
-  TrendingUp,
   Building2,
   Receipt,
   Wallet,
-  Search,
   Sparkles,
   ArrowRight,
-  PlusCircle,
 } from 'lucide-react';
 import {
   AssetCategory,
-  TransactionType,
   ExpenseCategory,
   IncomeCategory,
   PaymentMethod,
-  ListedStockItem,
 } from '@/types/finance';
-import { searchListedStocks } from '@/services/stockSearchService';
 import {
   formatCurrency,
   EXPENSE_CATEGORY_LABELS,
@@ -33,7 +27,7 @@ import {
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { motion, AnimatePresence } from 'framer-motion';
 
-type ModalMode = 'TRADE' | 'FIXED_ASSET' | 'EXPENSE' | 'INCOME';
+type ModalMode = 'FIXED_ASSET' | 'EXPENSE' | 'INCOME';
 
 interface AddTransactionModalProps {
   isOpen: boolean;
@@ -44,26 +38,12 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
   const { overlayProps, contentProps } = useModalDismiss(isOpen, onClose, 'record-trade');
   const {
     currency,
-    addTransaction,
     addAsset,
     addExpense,
     addIncome,
   } = useFinanceStore();
 
-  const [mode, setMode] = useState<ModalMode>('TRADE');
-
-  // --- Trade Mode State (Clean Zero Defaults; User Defined) ---
-  const [stockSearchQuery, setStockSearchQuery] = useState('');
-  const [stockSearchResults, setStockSearchResults] = useState<ListedStockItem[]>([]);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [selectedStock, setSelectedStock] = useState<ListedStockItem | null>(null);
-
-  const [tradeType, setTradeType] = useState<TransactionType>('BUY');
-  const [quantity, setQuantity] = useState<number>(0);
-  const [pricePerUnit, setPricePerUnit] = useState<number>(0);
-  const [tradePlatform, setTradePlatform] = useState('');
-  const [tradeDate, setTradeDate] = useState(new Date().toISOString().split('T')[0]);
-  const [tradeNotes, setTradeNotes] = useState('');
+  const [mode, setMode] = useState<ModalMode>('EXPENSE');
 
   // --- Fixed Asset / Real Estate Mode State ---
   const [assetName, setAssetName] = useState('');
@@ -92,88 +72,15 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
   const [incomeDate, setIncomeDate] = useState(new Date().toISOString().split('T')[0]);
   const [incomeNotes, setIncomeNotes] = useState('');
 
-  const searchRef = useRef<HTMLDivElement>(null);
-
-  // Synchronize price per unit when currency changes
-  useEffect(() => {
-    if (selectedStock) {
-      setPricePerUnit(currency === 'INR' ? selectedStock.currentPriceINR : selectedStock.currentPriceUSD);
-    }
-  }, [currency, selectedStock]);
-
-  // Handle dynamic stock search
-  useEffect(() => {
-    let isMounted = true;
-    searchListedStocks(stockSearchQuery).then((results) => {
-      if (isMounted) setStockSearchResults(results);
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [stockSearchQuery]);
-
-  // Handle outside click for search dropdown
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setIsSearchOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   if (!isOpen) return null;
 
   const currentRate = CURRENCY_CONFIGS[currency].rateFromUSD;
-
-  // Select stock from search dropdown
-  const handleSelectStock = (stock: ListedStockItem) => {
-    setSelectedStock(stock);
-    setStockSearchQuery(`${stock.symbol} — ${stock.name}`);
-    setPricePerUnit(currency === 'INR' ? stock.currentPriceINR : stock.currentPriceUSD);
-    setIsSearchOpen(false);
-  };
-
-  // Add custom unlisted stock directly
-  const handleAddCustomStock = () => {
-    const customSymbol = stockSearchQuery.trim().toUpperCase() || 'CUSTOM_ASSET';
-    const customItem: ListedStockItem = {
-      symbol: customSymbol,
-      name: `${customSymbol} Listed Asset`,
-      exchange: 'NSE',
-      sector: 'Custom Holding',
-      currentPriceUSD: currency === 'INR' ? pricePerUnit / currentRate : pricePerUnit,
-      currentPriceINR: currency === 'INR' ? pricePerUnit : pricePerUnit * currentRate,
-      category: 'EQUITY',
-    };
-    setSelectedStock(customItem);
-    setIsSearchOpen(false);
-  };
 
   // Form submission handler
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (mode === 'TRADE') {
-      if (!selectedStock) return;
-      const unitPriceUSD = currency === 'INR' ? pricePerUnit / currentRate : pricePerUnit;
-      const totalAmountUSD = quantity * unitPriceUSD;
-
-      addTransaction({
-        assetId: `ast_${selectedStock.symbol.toLowerCase()}`,
-        assetSymbol: selectedStock.symbol,
-        assetName: selectedStock.name,
-        category: selectedStock.category,
-        type: tradeType,
-        quantity: Number(quantity),
-        pricePerUnit: unitPriceUSD,
-        totalAmount: totalAmountUSD,
-        date: tradeDate,
-        platform: tradePlatform,
-        notes: tradeNotes || `Executed on ${tradePlatform}`,
-      });
-    } else if (mode === 'FIXED_ASSET') {
+    if (mode === 'FIXED_ASSET') {
       const amountUSD = currency === 'INR' ? assetInvestedAmount / currentRate : assetInvestedAmount;
 
       addAsset({
@@ -249,7 +156,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
                   Unified Financial Entry & Planner
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Log listed stocks, real estate, spent expenses, or income inflows
+                  Log real estate &amp; fixed assets, spent expenses, or income inflows
                 </p>
               </div>
             </div>
@@ -262,10 +169,9 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
             </button>
           </div>
 
-          {/* 4 Mode Switcher Segment Pills */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl bg-[#faf8f5] p-1 border border-[#e8e0d1]">
+          {/* 3 Mode Switcher Segment Pills */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#faf8f5] p-1 border border-[#e8e0d1]">
             {[
-              { id: 'TRADE', label: 'Stocks & Equities', icon: TrendingUp },
               { id: 'FIXED_ASSET', label: 'Fixed Assets & RE', icon: Building2 },
               { id: 'EXPENSE', label: 'Spent Expenses', icon: Receipt },
               { id: 'INCOME', label: 'Income Inflows', icon: Wallet },
@@ -295,206 +201,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto overscroll-contain flex flex-col min-h-0">
           <div className="p-4 sm:p-6 space-y-4 flex-1">
           <AnimatePresence mode="wait">
-            {/* ============================================================== */}
-            {/* MODE 1: STOCKS & EQUITIES TRADE ENTRY */}
-            {/* ============================================================== */}
-            {mode === 'TRADE' && (
-              <motion.div
-                key="trade-form"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="space-y-4"
-              >
-                {/* Searchable Listed Stock Selector */}
-                <div className="relative" ref={searchRef}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Search className="h-3.5 w-3.5 text-[#9e783e]" />
-                      Search & Select Listed Stock / ETF / Crypto
-                    </label>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                      Free Live Index API
-                    </span>
-                  </div>
-
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={stockSearchQuery}
-                      onChange={(e) => {
-                        setStockSearchQuery(e.target.value);
-                        setIsSearchOpen(true);
-                      }}
-                      onFocus={() => setIsSearchOpen(true)}
-                      placeholder="Type asset symbol or company name (e.g. AAPL, MSFT, GOOG)..."
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-4 py-2.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#9e783e] focus:bg-white focus:outline-hidden transition-all"
-                    />
-                    <Search className="absolute right-3.5 top-3 h-4 w-4 text-slate-400" />
-                  </div>
-
-                  {/* Stock Search Dropdown Results */}
-                  {isSearchOpen && (
-                    <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-2xl border border-[#e8e0d1] bg-white p-2 shadow-xl space-y-1">
-                      <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Listed Instruments ({stockSearchResults.length} Matches)
-                      </div>
-                      {stockSearchResults.map((stock) => (
-                        <div
-                          key={stock.symbol}
-                          onClick={() => handleSelectStock(stock)}
-                          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs hover:bg-[#faf8f5] cursor-pointer transition-colors group"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <span className="font-bold font-mono text-slate-900 group-hover:text-[#9e783e]">
-                              {stock.symbol}
-                            </span>
-                            <span className="text-slate-600 truncate max-w-[170px] sm:max-w-xs">
-                              {stock.name}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 font-mono">
-                              {stock.exchange}
-                            </span>
-                            <span className="font-mono font-bold text-slate-900">
-                              {formatCurrency(
-                                currency === 'INR' ? stock.currentPriceINR / currentRate : stock.currentPriceUSD,
-                                currency
-                              )}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-
-                      {/* Custom Ticker Adder Option */}
-                      {stockSearchQuery.trim() && (
-                        <div
-                          onClick={handleAddCustomStock}
-                          className="flex items-center gap-2 rounded-xl border border-dashed border-[#9e783e] bg-[#faf8f5] px-3 py-2 text-xs text-[#9e783e] font-bold hover:bg-[#f4efe4] cursor-pointer mt-1"
-                        >
-                          <PlusCircle className="h-4 w-4" />
-                          <span>Add custom unlisted ticker: <strong>"{stockSearchQuery.trim().toUpperCase()}"</strong></span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Transaction Type Radio Selector */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                    Transaction Type
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {(['BUY', 'SELL', 'DIVIDEND', 'SIP'] as const).map((t) => {
-                      const isSelected = tradeType === t;
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setTradeType(t)}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                            isSelected
-                              ? t === 'BUY'
-                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                                : t === 'SELL'
-                                ? 'bg-rose-700 text-white border-rose-700 shadow-xs'
-                                : 'bg-[#9e783e] text-white border-[#9e783e] shadow-xs'
-                              : 'bg-[#faf8f5] border-[#e8e0d1] text-slate-700 hover:bg-[#f4efe4]'
-                          }`}
-                        >
-                          {t}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Quantity and Price Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      Quantity (Units)
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.001"
-                      required
-                      value={quantity}
-                      onChange={(e) => setQuantity(parseFloat(e.target.value) || 0)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-mono font-bold text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      Price / Unit ({CURRENCY_CONFIGS[currency].symbol} {currency})
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.01"
-                      required
-                      value={pricePerUnit}
-                      onChange={(e) => setPricePerUnit(parseFloat(e.target.value) || 0)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-mono font-bold text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    />
-                  </div>
-                </div>
-
-                {/* Broker Platform & Date */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      Platform / Broker
-                    </label>
-                    <select
-                      value={tradePlatform}
-                      onChange={(e) => setTradePlatform(e.target.value)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    >
-                      <option value="Zerodha Kite">Zerodha Kite (NSE/BSE)</option>
-                      <option value="Groww">Groww</option>
-                      <option value="Angel One">Angel One</option>
-                      <option value="Upstox Pro">Upstox Pro</option>
-                      <option value="Interactive Brokers">Interactive Brokers (US / Global)</option>
-                      <option value="Binance / Cold Vault">Binance / Hardware Wallet (Crypto)</option>
-                      <option value="Bank Direct">Bank Direct Demat</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                      Execution Date
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={tradeDate}
-                      onChange={(e) => setTradeDate(e.target.value)}
-                      className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                    />
-                  </div>
-                </div>
-
-                {/* Notes */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-900 mb-1.5">
-                    Investment Thesis / Trade Notes (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={tradeNotes}
-                    onChange={(e) => setTradeNotes(e.target.value)}
-                    placeholder="e.g. Q2 Earnings breakout entry, 3-year holding horizon"
-                    className="w-full rounded-xl bg-[#faf8f5] border border-[#e8e0d1] px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#9e783e] focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </motion.div>
-            )}
-
             {/* ============================================================== */}
             {/* MODE 2: FIXED ASSET & REAL ESTATE ENTRY */}
             {/* ============================================================== */}
@@ -875,20 +581,6 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({ isOpen
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-[#9e783e]"></span>
               <span>
-                {mode === 'TRADE' && (
-                  <>
-                    Total Value:{' '}
-                    <strong className="font-mono font-bold text-slate-900">
-                      {formatCurrency(
-                        currency === 'INR'
-                          ? (quantity * pricePerUnit) / currentRate
-                          : quantity * pricePerUnit,
-                        currency
-                      )}
-                    </strong>{' '}
-                    will be audited into your active portfolio.
-                  </>
-                )}
                 {mode === 'FIXED_ASSET' && (
                   <>
                     Capital:{' '}
