@@ -24,7 +24,7 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
 
   useEffect(() => {
     if (mode === 'opening') {
-      const t = setTimeout(() => onComplete?.(), 1350);
+      const t = setTimeout(() => onComplete?.(), 4000);
       return () => clearTimeout(t);
     }
     const t1 = setTimeout(() => setStepIdx(1), 420);
@@ -118,7 +118,7 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
               <motion.div
                 initial={{ width: '0%' }}
                 animate={{ width: '100%' }}
-                transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 3.6, ease: [0.22, 1, 0.36, 1] }}
                 className="h-full rounded-full bg-gradient-to-r from-[#b27635] via-[#e5b869] to-[#16836b]"
               />
             </div>

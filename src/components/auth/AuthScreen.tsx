@@ -345,9 +345,11 @@ export const AuthScreen: React.FC = () => {
           {/* Top Brand Header */}
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-md border border-white/20 text-white shadow-md font-extrabold text-lg">
-                Q
-              </div>
+              <img
+                src="/quantra-logo.png"
+                alt="Quantra Logo"
+                className="h-10 w-10 rounded-xl object-cover shadow-md border border-white/25 shrink-0"
+              />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-heading text-lg font-bold tracking-tight text-white block leading-tight">
