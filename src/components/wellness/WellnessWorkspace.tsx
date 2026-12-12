@@ -1710,6 +1710,14 @@ export const WellnessWorkspace: React.FC = () => {
                     onClick={() => {
                       setActiveExerciseId(ex.id);
                       setCustomExerciseName(null);
+                      setActiveDrawerExercise({
+                        name: ex.name,
+                        sets: ex.muscleGroup === 'Cardio' ? 1 : 3,
+                        reps: ex.muscleGroup === 'Cardio' ? '20 mins' : '10-12 reps',
+                        restSec: ex.muscleGroup === 'Cardio' ? 0 : 75,
+                        rpe: 'RPE 8',
+                        notes: ex.cues.join(' · '),
+                      });
                     }}
                     className={`p-3 rounded-2xl transition-all cursor-pointer border ${
                       activeExerciseId === ex.id
