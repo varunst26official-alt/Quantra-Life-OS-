@@ -317,3 +317,151 @@ aiRoutes.post('/copilot', (req: Request, res: Response) => {
     },
   });
 });
+
+/**
+ * 5. GET /api/ai/nutrition/barcode/:code
+ * Secondary USDA FoodData Central lookup (API key kept strictly on backend)
+ */
+aiRoutes.get('/nutrition/barcode/:code', async (req: Request, res: Response) => {
+  const code = String(req.params.code || '').trim();
+  if (!/^\d{8}$|^\d{12,14}$/.test(code)) {
+    res.status(400).json({ success: false, message: 'Invalid barcode format' });
+    return;
+  }
+
+  const apiKey = process.env.USDA_FDC_API_KEY;
+  if (!apiKey) {
+    res.json({ success: true, data: { found: false, barcode: code } });
+    return;
+  }
+
+  try {
+    const fdcRes = await fetch(
+      `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(code)}&pageSize=1`
+    );
+    if (!fdcRes.ok) {
+      res.json({ success: true, data: { found: false, barcode: code } });
+      return;
+    }
+    const fdcJson: any = await fdcRes.json();
+    const food = fdcJson?.foods?.[0];
+    if (!food) {
+      res.json({ success: true, data: { found: false, barcode: code } });
+      return;
+    }
+    const getNut = (name: string) =>
+      food.foodNutrients?.find((n: any) => String(n.nutrientName || '').toLowerCase().includes(name))?.value ?? 0;
+
+    res.json({
+      success: true,
+      data: {
+        found: true,
+        barcode: code,
+        productName: food.description || `Product #${code}`,
+        brand: food.brandOwner || food.brandName || undefined,
+        per100g: {
+          calories: Math.round(Number(getNut('energy')) || 0),
+          proteinGrams: Math.round((Number(getNut('protein')) || 0) * 10) / 10,
+          carbsGrams: Math.round((Number(getNut('carbohydrate')) || 0) * 10) / 10,
+          fatGrams: Math.round((Number(getNut('total lipid')) || 0) * 10) / 10,
+          fiberGrams: Math.round((Number(getNut('fiber')) || 0) * 10) / 10,
+        },
+        nutritionSource: 'USDA FoodData Central',
+      },
+    });
+  } catch {
+    res.json({ success: true, data: { found: false, barcode: code } });
+  }
+});
+
+/**
+ * 6. POST /api/ai/food-vision
+ * Structured food photo recognition using configured vision model (Gemini / OpenAI / Local Ollama Vision)
+ */
+aiRoutes.post('/food-vision', async (req: Request, res: Response) => {
+  const { images, mealHint = '' } = req.body || {};
+  if (!Array.isArray(images) || images.length === 0) {
+    res.status(400).json({ success: false, message: 'At least one food image is required.' });
+    return;
+  }
+
+  const prompt = `Analyze the food photo(s)${mealHint ? ` (user hint: ${String(mealHint).slice(0, 120)})` : ''}.
+Identify each food item separately and return ONLY valid JSON with shape:
+{"items":[{"foodName":"string","category":"string","estimatedQuantity":"string","estimatedGrams":number,"calories":number,"proteinGrams":number,"carbsGrams":number,"fatGrams":number,"fiberGrams":number,"preparationMethod":"string","confidence":"low|medium|high","estimationNotes":"string"}]}
+Never invent exact weights—estimate conservatively and note uncertainty.`;
+
+  // 1. Try Gemini Vision if GEMINI_API_KEY is configured
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const parts: any[] = [{ text: prompt }];
+      for (const dataUrl of images.slice(0, 3)) {
+        const match = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (match) {
+          parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+        }
+      }
+      const gRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          }),
+        }
+      );
+      if (gRes.ok) {
+        const gJson: any = await gRes.json();
+        const raw = gJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed?.items)) {
+            res.json({ success: true, data: { provider: 'Gemini Vision', items: parsed.items } });
+            return;
+          }
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2. Try local Ollama Vision if configured (OLLAMA_VISION_MODEL)
+  const ollamaVision = process.env.OLLAMA_VISION_MODEL;
+  if (ollamaVision) {
+    try {
+      const ollamaUrl = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
+      const base64Images = images
+        .slice(0, 2)
+        .map((d: string) => String(d).replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, ''));
+      const oRes = await fetch(`${ollamaUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: ollamaVision,
+          stream: false,
+          format: 'json',
+          messages: [{ role: 'user', content: prompt, images: base64Images }],
+        }),
+      });
+      if (oRes.ok) {
+        const oJson: any = await oRes.json();
+        const parsed = JSON.parse(oJson?.message?.content || '{}');
+        if (Array.isArray(parsed?.items)) {
+          res.json({ success: true, data: { provider: `Ollama (${ollamaVision})`, items: parsed.items } });
+          return;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  res.status(503).json({
+    success: false,
+    message:
+      'No AI vision provider is configured on the server (set GEMINI_API_KEY or OLLAMA_VISION_MODEL). Use Search Food or Scan Barcode for verified nutrition.',
+  });
+});

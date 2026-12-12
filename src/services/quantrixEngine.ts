@@ -4,6 +4,7 @@ import { useMasteryStore } from '@/stores/masteryStore';
 import { formatCurrency, CURRENCY_CONFIGS } from '@/utils/formatters';
 import { parseTradeIntent } from './aiTradeParser';
 import { parseSystemActionIntent } from './aiActionParser';
+import { summarizeDailyNutrition, VERIFIED_FOOD_DATABASE } from './nutritionService';
 import { TradeActionPayload, QuantrixActionPayload } from '@/types/finance';
 
 export interface QuantrixResponse {
@@ -207,6 +208,71 @@ export function processQuantrixQuery(prompt: string): QuantrixResponse {
         },
       };
     }
+  }
+
+  // =========================================================================
+  // 2.5 NUTRITION & CALORIE TRACKING INTELLIGENCE
+  // =========================================================================
+  if (
+    lower.includes('calorie') ||
+    lower.includes('protein') ||
+    lower.includes('macro') ||
+    lower.includes('what can i eat') ||
+    lower.includes('highest-calorie') ||
+    lower.includes('meal')
+  ) {
+    const bpMacros = lifeos.activeBlueprint?.macros || {
+      proteinGrams: 120,
+      carbsGrams: 220,
+      fatGrams: 60,
+    };
+    const summaryToday = summarizeDailyNutrition({
+      mealLogs: lifeos.mealLogs || [],
+      targetCalories: lifeos.wellness?.caloriesTarget || 2200,
+      proteinTarget: bpMacros.proteinGrams,
+      carbsTarget: bpMacros.carbsGrams,
+      fatTarget: bpMacros.fatGrams,
+    });
+
+    const remainingProtein = Math.max(
+      0,
+      Math.round((summaryToday.proteinTarget - summaryToday.proteinConsumed) * 10) / 10
+    );
+
+    const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
+    const weekMeals = (lifeos.mealLogs || []).filter((m) => m.date >= sevenDaysAgo);
+    const highestMeals = [...weekMeals]
+      .sort((a, b) => b.calories - a.calories)
+      .slice(0, 3)
+      .map((m) => `- **${m.name}** (${m.date}): ${m.calories} kcal (${m.proteinGrams}g P)`)
+      .join('\n');
+
+    const fitSuggestions = VERIFIED_FOOD_DATABASE.filter((f) => {
+      const servingCal = Math.round((f.per100g.calories * f.defaultServingGrams) / 100);
+      return servingCal <= Math.max(250, summaryToday.remainingCalories);
+    })
+      .slice(0, 3)
+      .map((f) => {
+        const cal = Math.round((f.per100g.calories * f.defaultServingGrams) / 100);
+        const prot = Math.round((f.per100g.proteinGrams * f.defaultServingGrams) / 10) / 10;
+        return `- **${f.name}** (${f.defaultServingLabel}): ~${cal} kcal · ${prot}g protein`;
+      })
+      .join('\n');
+
+    return {
+      content:
+        `🥗 **Daily Nutrition & Calorie Summary (${summaryToday.date})**\n\n` +
+        `- **Calories:** ${summaryToday.consumedCalories} / ${summaryToday.targetCalories} kcal (**Remaining:** ${summaryToday.remainingCalories} kcal)\n` +
+        `- **Protein:** ${summaryToday.proteinConsumed}g / ${summaryToday.proteinTarget}g (**Still needed:** ${remainingProtein}g)\n` +
+        `- **Carbs:** ${summaryToday.carbsConsumed}g / ${summaryToday.carbsTarget}g · **Fat:** ${summaryToday.fatConsumed}g / ${summaryToday.fatTarget}g\n\n` +
+        (highestMeals ? `**Highest-Calorie Logged Meals (Last 7 Days):**\n${highestMeals}\n\n` : '') +
+        `**Options Within Remaining Target:**\n${fitSuggestions || '- You have reached or exceeded your calorie target for today.'}`,
+      suggestedPrompts: [
+        'How many calories have I consumed today?',
+        'How much protein do I still need?',
+        'What can I eat within my remaining calorie target?',
+      ],
+    };
   }
 
   // =========================================================================

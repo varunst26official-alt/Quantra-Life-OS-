@@ -106,6 +106,9 @@ export interface ExerciseDefinition {
 // Phase 3: Nutrition Entities
 export type MealType = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 
+export type MealSourceType = 'PHOTO_AI' | 'BARCODE' | 'MANUAL';
+export type MealVerificationStatus = 'ESTIMATED' | 'VERIFIED';
+
 export interface MealLogItem {
   id: string;
   date: string;
@@ -115,7 +118,15 @@ export interface MealLogItem {
   proteinGrams: number;
   carbsGrams: number;
   fatGrams: number;
+  fiberGrams?: number;
+  quantity?: number;
+  unit?: 'g' | 'ml' | 'serving' | 'piece';
   portionDescription?: string;
+  sourceType?: MealSourceType;
+  nutritionSource?: string;
+  verificationStatus?: MealVerificationStatus;
+  barcode?: string;
+  brand?: string;
 }
 
 // Phase 4: Habits & Deep Work

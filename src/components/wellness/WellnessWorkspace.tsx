@@ -5,7 +5,14 @@ import { SectionHero } from '@/components/layout/SectionHero';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { InteractiveWorkoutDrawer } from '@/components/wellness/InteractiveWorkoutDrawer';
+import { FoodScannerModal } from '@/components/wellness/FoodScannerModal';
 import { getExerciseGuide } from '@/services/exerciseGuides';
+import {
+  searchVerifiedFoods,
+  calculateFromPer100g,
+  summarizeDailyNutrition,
+  VerifiedFoodItem,
+} from '@/services/nutritionService';
 import {
   Heart,
   Activity,
@@ -27,6 +34,10 @@ import {
   Calendar,
   Zap,
   SlidersHorizontal,
+  Camera,
+  ScanBarcode,
+  Search,
+  Copy,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ExerciseDefinition, MealType } from '@/types/lifeos';
@@ -297,8 +308,15 @@ export const WellnessWorkspace: React.FC = () => {
     deleteWorkoutSession,
     mealLogs,
     addMealLog,
+    duplicateMealLog,
     deleteMealLog,
   } = useLifeOSStore();
+
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [scannerMode, setScannerMode] = useState<'PHOTO' | 'BARCODE'>('PHOTO');
+  const [foodSearchQuery, setFoodSearchQuery] = useState('');
+  const [selectedVerifiedFood, setSelectedVerifiedFood] = useState<VerifiedFoodItem | null>(null);
+  const [selectedFoodGrams, setSelectedFoodGrams] = useState<number>(100);
 
   // Workspace subtab: 'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'>('OVERVIEW');
@@ -2203,12 +2221,176 @@ export const WellnessWorkspace: React.FC = () => {
       {/* ======================================================== */}
       {activeTab === 'NUTRITION' && (
         <div className="space-y-6">
+          {/* 3 Clear Food Entry Actions */}
+          <section className="bg-white border border-[#e4e9f1] rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-[#243047]">
+                  Track Food &amp; Calories
+                </h3>
+                <p className="text-[11px] text-[#6f7c91]">
+                  Scan a food photo (AI estimate), scan a packaged barcode (Open Food Facts), or search verified foods.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="scan-food-photo-btn"
+                  onClick={() => {
+                    setScannerMode('PHOTO');
+                    setScannerModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Scan Food Photo</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="scan-barcode-btn"
+                  onClick={() => {
+                    setScannerMode('BARCODE');
+                    setScannerModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-[#17365d] hover:bg-[#1e4679] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <ScanBarcode className="w-3.5 h-3.5" />
+                  <span>Scan Barcode</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Verified Food Search */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  data-testid="food-search-input"
+                  placeholder="Search verified foods (e.g., Idli, Masala Dosa, Chapati, Chicken Biryani, Oats, Eggs)..."
+                  value={foodSearchQuery}
+                  onChange={(e) => setFoodSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/70 focus:bg-white"
+                />
+              </div>
+
+              {(foodSearchQuery.trim().length > 0 || selectedVerifiedFood) && (
+                <div className="space-y-2">
+                  {foodSearchQuery.trim().length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {searchVerifiedFoods(foodSearchQuery)
+                        .slice(0, 6)
+                        .map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVerifiedFood(item);
+                              setSelectedFoodGrams(item.defaultServingGrams);
+                            }}
+                            className={`text-left p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                              selectedVerifiedFood?.id === item.id
+                                ? 'border-orange-400 bg-orange-50'
+                                : 'border-slate-200 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="font-bold text-slate-800">{item.name}</div>
+                            <div className="text-[10px] text-slate-500">
+                              {item.per100g.calories} kcal / 100g · {item.defaultServingLabel}
+                            </div>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+
+                  {selectedVerifiedFood && (
+                    <div className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div>
+                        <div className="font-extrabold text-[#243047]">
+                          {selectedVerifiedFood.name} ({selectedFoodGrams}g)
+                        </div>
+                        {(() => {
+                          const calc = calculateFromPer100g(
+                            selectedVerifiedFood.per100g,
+                            selectedFoodGrams
+                          );
+                          return (
+                            <div className="text-[11px] text-slate-600">
+                              <strong>{calc.calories} kcal</strong> · {calc.proteinGrams}g P ·{' '}
+                              {calc.carbsGrams}g C · {calc.fatGrams}g F · Verified ({selectedVerifiedFood.source})
+                            </div>
+                          );
+                        })()}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] font-bold text-slate-600">Grams:</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={selectedFoodGrams}
+                          onChange={(e) =>
+                            setSelectedFoodGrams(Math.max(1, Number(e.target.value)))
+                          }
+                          className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-white font-bold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const calc = calculateFromPer100g(
+                              selectedVerifiedFood.per100g,
+                              selectedFoodGrams
+                            );
+                            addMealLog({
+                              mealType,
+                              name: selectedVerifiedFood.name,
+                              calories: calc.calories,
+                              proteinGrams: calc.proteinGrams,
+                              carbsGrams: calc.carbsGrams,
+                              fatGrams: calc.fatGrams,
+                              fiberGrams: calc.fiberGrams,
+                              quantity: selectedFoodGrams,
+                              unit: 'g',
+                              portionDescription: `${selectedFoodGrams}g`,
+                              sourceType: 'MANUAL',
+                              nutritionSource: selectedVerifiedFood.source,
+                              verificationStatus: 'VERIFIED',
+                            });
+                            showToast(`Logged ${selectedVerifiedFood.name} (${calc.calories} kcal)`);
+                            setSelectedVerifiedFood(null);
+                            setFoodSearchQuery('');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                        >
+                          + Log to {mealType}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
           {/* Daily Energy & Macro Target Strip */}
+          {(() => {
+            const summary = summarizeDailyNutrition({
+              mealLogs,
+              targetCalories: wellness.caloriesTarget,
+              proteinTarget: activeBlueprint.macros.proteinGrams,
+              carbsTarget: activeBlueprint.macros.carbsGrams,
+              fatTarget: activeBlueprint.macros.fatGrams,
+            });
+            return (
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <article className="p-4 rounded-2xl bg-white border border-[#e4e9f1] shadow-xs">
               <span className="text-xs font-bold text-[#6f7c91]">Calories Intake</span>
               <div className="text-2xl font-extrabold text-[#243047] mt-1">
                 {wellness.caloriesLogged} / {wellness.caloriesTarget} kcal
+              </div>
+              <div className="text-[11px] font-bold text-orange-600 mt-0.5">
+                {summary.remainingCalories >= 0
+                  ? `Remaining: ${summary.remainingCalories} kcal`
+                  : `Over target by ${Math.abs(summary.remainingCalories)} kcal`}
               </div>
               <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-2">
                 <div
@@ -2248,6 +2430,8 @@ export const WellnessWorkspace: React.FC = () => {
               </div>
             </article>
           </div>
+            );
+          })()}
 
           {/* Meal Logger & Today's Meals Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -2380,7 +2564,26 @@ export const WellnessWorkspace: React.FC = () => {
                             : '🍎'}
                         </span>
                         <div>
-                          <div className="text-xs font-bold text-slate-800">{m.name}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-slate-800">{m.name}</span>
+                            {m.sourceType && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                                  m.verificationStatus === 'ESTIMATED'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {m.sourceType === 'PHOTO_AI'
+                                  ? 'Photo AI · Estimated'
+                                  : m.sourceType === 'BARCODE'
+                                  ? 'Barcode · Verified'
+                                  : m.verificationStatus === 'VERIFIED'
+                                  ? 'Search · Verified'
+                                  : 'Manual'}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-slate-500 font-medium">
                             {m.portionDescription ? `${m.portionDescription} · ` : ''}
                             {m.calories} kcal · {m.proteinGrams}g P · {m.carbsGrams}g C · {m.fatGrams}g F
@@ -2388,13 +2591,27 @@ export const WellnessWorkspace: React.FC = () => {
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => deleteMealLog(m.id)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-1"
-                        title="Delete meal"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            duplicateMealLog(m.id);
+                            showToast(`Duplicated "${m.name}"`);
+                          }}
+                          className="text-slate-400 hover:text-[#17365d] transition-colors cursor-pointer p-1"
+                          title="Duplicate meal"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteMealLog(m.id)}
+                          className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-1"
+                          title="Delete meal"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -2472,6 +2689,18 @@ export const WellnessWorkspace: React.FC = () => {
         onClose={() => setActiveDrawerExercise(null)}
         onCompleteStrength={handleDrawerCompleteStrength}
         onCompleteCardio={handleDrawerCompleteCardio}
+      />
+
+      {/* Food Photo AI & Barcode Scanner Modal */}
+      <FoodScannerModal
+        isOpen={scannerModalOpen}
+        initialMode={scannerMode}
+        defaultMealType={mealType}
+        onClose={() => setScannerModalOpen(false)}
+        onSaveMeals={(meals) => {
+          meals.forEach((meal) => addMealLog(meal));
+          showToast(`Logged ${meals.length} item(s) to ${meals[0]?.mealType || mealType}!`);
+        }}
       />
     </div>
   );

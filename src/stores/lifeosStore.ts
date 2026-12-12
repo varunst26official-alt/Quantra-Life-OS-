@@ -105,6 +105,8 @@ interface LifeOSState {
   // Nutrition (Phase 3)
   mealLogs: MealLogItem[];
   addMealLog: (meal: Omit<MealLogItem, 'id' | 'date'>) => void;
+  updateMealLog: (id: string, updates: Partial<MealLogItem>) => void;
+  duplicateMealLog: (id: string) => void;
   deleteMealLog: (id: string) => void;
 
   // Location & Localized AI Nutrition
@@ -549,6 +551,29 @@ export const useLifeOSStore = create<LifeOSState>()(
         }));
 
         api.lifeos.deleteMealLog(id).catch(() => {});
+      },
+
+      updateMealLog: (id, updates) => {
+        set((state) => {
+          const prev = state.mealLogs.find((m) => m.id === id);
+          if (!prev) return state;
+          const nextMeal = { ...prev, ...updates };
+          const calDelta = (Number(nextMeal.calories) || 0) - (Number(prev.calories) || 0);
+          return {
+            mealLogs: state.mealLogs.map((m) => (m.id === id ? nextMeal : m)),
+            wellness: {
+              ...state.wellness,
+              caloriesLogged: Math.max(0, state.wellness.caloriesLogged + calDelta),
+            },
+          };
+        });
+      },
+
+      duplicateMealLog: (id) => {
+        const prev = get().mealLogs.find((m) => m.id === id);
+        if (!prev) return;
+        const { id: _oldId, date: _oldDate, ...rest } = prev;
+        get().addMealLog(rest);
       },
 
       // Location & Localized AI Nutrition Implementation
