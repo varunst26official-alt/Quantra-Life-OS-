@@ -6,6 +6,7 @@ export type ExercisePoseKey =
   | 'bench_press'
   | 'shoulder_press'
   | 'lateral_raise'
+  | 'face_pull'
   | 'row'
   | 'pulldown'
   | 'squat'
@@ -29,13 +30,15 @@ export function resolveExercisePoseKey(exerciseName: string): ExercisePoseKey {
   if (n.includes('swim')) return 'swimming';
   if (n.includes('box')) return 'boxing';
   if (n.includes('jumping jack') || n.includes('jump rope') || n.includes('mountain climber') || n.includes('hiit') || n.includes('sprint') || n.includes('sled')) return 'hiit_floor';
+  if (n.includes('farmer') || n.includes('carry') || n.includes('carries')) return 'rdl';
   if (n.includes('walk') || n.includes('treadmill') || n.includes('run') || n.includes('jog') || n.includes('stair') || n.includes('elliptical') || n.includes('march')) return 'walk_run';
   if (n.includes('bulgarian') || n.includes('lunge') || n.includes('step-up') || n.includes('step up')) return 'split_squat';
   if (n.includes('leg curl') || n.includes('hamstring') || n.includes('rdl') || n.includes('romanian') || n.includes('deadlift') || n.includes('swing')) return 'rdl';
   if (n.includes('squat') || n.includes('leg press') || n.includes('leg extension') || n.includes('thruster') || n.includes('calf')) return 'squat';
   if (n.includes('tricep') || n.includes('skull') || n.includes('pushdown')) return 'tricep';
   if (n.includes('curl')) return 'curl';
-  if (n.includes('face pull') || n.includes('rear delt') || n.includes('y-t-w') || n.includes('snow angel') || n.includes('superman') || /\brows?\b/.test(n)) return 'row';
+  if (n.includes('face pull') || n.includes('rear delt') || n.includes('y-t-w') || n.includes('snow angel')) return 'face_pull';
+  if (n.includes('superman') || /\brows?\b/.test(n)) return 'row';
   if (n.includes('lateral raise')) return 'lateral_raise';
   if (n.includes('pulldown') || n.includes('pull-up') || n.includes('pullup') || n.includes('dead hang')) return 'pulldown';
   if (n.includes('shoulder press') || n.includes('overhead') || n.includes('military press')) return 'shoulder_press';
@@ -49,6 +52,7 @@ const POSE_LABELS: Record<ExercisePoseKey, { title: string; cue: string; bg: str
   bench_press: { title: 'Bench Press Form', cue: 'Retract shoulder blades, lower 3s to chest, press evenly.', bg: 'from-rose-50 to-amber-50' },
   shoulder_press: { title: 'Overhead Press Form', cue: 'Brace core, keep ribs down, press vertically overhead.', bg: 'from-indigo-50 to-sky-50' },
   lateral_raise: { title: 'Lateral Raise Form', cue: 'Soft elbow bend, raise dumbbells to shoulder height.', bg: 'from-amber-50 to-orange-50' },
+  face_pull: { title: 'Face Pull & External Rotation', cue: 'Pull rope toward forehead, thumbs back, squeeze rear delts.', bg: 'from-rose-50 to-amber-50' },
   row: { title: 'Dumbbell Row Form', cue: 'Neutral spine, drive elbows back toward hip pocket.', bg: 'from-emerald-50 to-teal-50' },
   pulldown: { title: 'Vertical Pull Form', cue: 'Depress shoulders first, pull to upper chest.', bg: 'from-teal-50 to-cyan-50' },
   squat: { title: 'Squat Form', cue: 'Chest proud, knees track over toes, sit hips deep.', bg: 'from-rose-50 to-pink-50' },
@@ -122,6 +126,23 @@ const PoseSvg: React.FC<{ pose: ExercisePoseKey; className?: string }> = ({ pose
           <rect x="63" y="25" width="7" height="6" rx="1.5" fill={gold} />
           <path d="M18 42 Q14 35 16 32" stroke={rose} strokeWidth="2" strokeLinecap="round" />
           <path d="M62 42 Q66 35 64 32" stroke={rose} strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'face_pull':
+      return (
+        <svg viewBox="0 0 80 80" className={className} fill="none" aria-hidden="true">
+          {/* Cable column & rope anchor */}
+          <line x1="12" y1="14" x2="12" y2="68" stroke={slate} strokeWidth="4" strokeLinecap="round" />
+          <circle cx="14" cy="24" r="2.5" fill={gold} />
+          <line x1="16" y1="24" x2="36" y2="26" stroke={gold} strokeWidth="2.5" strokeDasharray="3 2" />
+          {/* Standing lifter pulling toward face */}
+          <circle cx="50" cy="22" r="5" fill={navy} />
+          <line x1="50" y1="27" x2="52" y2="48" stroke={navy} strokeWidth="6" strokeLinecap="round" />
+          <line x1="50" y1="48" x2="45" y2="68" stroke={navy} strokeWidth="4.5" strokeLinecap="round" />
+          <line x1="54" y1="48" x2="60" y2="68" stroke={navy} strokeWidth="4.5" strokeLinecap="round" />
+          {/* High elbows + external rotation */}
+          <path d="M48 31 L36 26 L42 18" stroke={rose} strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M32 32 L42 32 M39 29 L43 32 L39 35" stroke={rose} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'row':
@@ -328,7 +349,7 @@ interface ExerciseDemoVisualProps {
   allowZoom?: boolean;
 }
 
-const REALISTIC_EXERCISE_IMAGES: Record<ExercisePoseKey, string> = {
+const REALISTIC_EXERCISE_IMAGES: Partial<Record<ExercisePoseKey, string>> = {
   bench_press: '/exercises/bench_press.jpg',
   shoulder_press: '/exercises/shoulder_press.jpg',
   lateral_raise: '/exercises/lateral_raise.jpg',
@@ -404,7 +425,7 @@ export const ExerciseDemoVisual: React.FC<ExerciseDemoVisualProps> = ({
         createPortal(
           <div
             onClick={() => setIsZoomOpen(false)}
-            className="fixed inset-0 z-[150] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[10050] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}

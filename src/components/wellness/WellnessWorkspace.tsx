@@ -39,7 +39,24 @@ import {
   Search,
   Copy,
   FileText,
+  Bell,
+  Volume2,
+  Pencil,
 } from 'lucide-react';
+import {
+  getSoundPreferences,
+  saveSoundPreferences,
+  previewSound,
+  TIMER_SOUND_OPTIONS,
+  NOTIFICATION_SOUND_OPTIONS,
+  SoundPreferences,
+} from '@/utils/soundEffects';
+import {
+  getWaterReminderSettings,
+  scheduleWaterReminders,
+  triggerWaterReminderNotification,
+  WaterReminderSettings,
+} from '@/services/waterReminderService';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ExerciseDefinition, MealType } from '@/types/lifeos';
 import {
@@ -309,6 +326,7 @@ export const WellnessWorkspace: React.FC = () => {
     deleteWorkoutSession,
     mealLogs,
     addMealLog,
+    updateMealLog,
     duplicateMealLog,
     deleteMealLog,
   } = useLifeOSStore();
@@ -318,6 +336,19 @@ export const WellnessWorkspace: React.FC = () => {
   const [foodSearchQuery, setFoodSearchQuery] = useState('');
   const [selectedVerifiedFood, setSelectedVerifiedFood] = useState<VerifiedFoodItem | null>(null);
   const [selectedFoodGrams, setSelectedFoodGrams] = useState<number>(100);
+
+  // Logged Meal Servings Edit State
+  const [editingMealId, setEditingMealId] = useState<string | null>(null);
+  const [editingServings, setEditingServings] = useState<number>(1);
+
+  // Sound & Notification Preferences State
+  const [soundModalOpen, setSoundModalOpen] = useState(false);
+  const [soundPrefs, setSoundPrefs] = useState<SoundPreferences>(() => getSoundPreferences());
+
+  // Water Goal Reminders State
+  const [waterReminders, setWaterReminders] = useState<WaterReminderSettings>(() =>
+    getWaterReminderSettings()
+  );
 
   // Workspace subtab: 'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'>('OVERVIEW');
@@ -477,6 +508,22 @@ export const WellnessWorkspace: React.FC = () => {
       backgroundTimerManager.detachHandlers(2001);
     };
   }, [isTimerRunning]);
+
+  // Resume active water reminders on mount if enabled
+  useEffect(() => {
+    if (!waterReminders.enabled) return;
+    void scheduleWaterReminders(
+      waterReminders,
+      () => {
+        const w = useLifeOSStore.getState().wellness;
+        return {
+          logged: w.waterLitersLogged,
+          target: w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+        };
+      },
+      (msg) => showToast(msg)
+    );
+  }, [waterReminders.enabled, waterReminders.intervalMinutes]);
 
   const startRestTimer = (seconds: number) => {
     setRestSeconds(seconds);
@@ -839,12 +886,23 @@ export const WellnessWorkspace: React.FC = () => {
           </div>
         </div>
 
-        <button
-          onClick={() => setIsAiModalOpen(true)}
-          className="px-3.5 py-1.5 rounded-xl bg-white border border-[#d45b73]/40 text-[#d45b73] text-xs font-bold hover:bg-[#fdebf0] transition-all cursor-pointer shadow-xs whitespace-nowrap"
-        >
-          ⚡ Change Parameters & Recalibrate
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="sound-settings-btn"
+            onClick={() => setSoundModalOpen(true)}
+            className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#243047] text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[#17365d]" />
+            <span>Sound &amp; Alerts</span>
+          </button>
+          <button
+            onClick={() => setIsAiModalOpen(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-white border border-[#d45b73]/40 text-[#d45b73] text-xs font-bold hover:bg-[#fdebf0] transition-all cursor-pointer shadow-xs whitespace-nowrap"
+          >
+            ⚡ Change Parameters & Recalibrate
+          </button>
+        </div>
       </div>
 
       {/* 3. Navigation Sub-Tabs (All tabs visible without horizontal sliding) */}
@@ -943,7 +1001,22 @@ export const WellnessWorkspace: React.FC = () => {
                 {wellness.caloriesLogged} / {wellness.caloriesTarget > 0 ? wellness.caloriesTarget : '--'}
               </div>
               <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
-                {wellness.caloriesTarget > 0 ? `${calorieProgress}% of estimated energy intake` : 'Calorie target not set'}
+                {wellness.caloriesTarget > 0 ? (
+                  wellness.caloriesTarget - wellness.caloriesLogged >= 0 ? (
+                    <span>
+                      <strong className="text-emerald-700">
+                        {wellness.caloriesTarget - wellness.caloriesLogged} kcal remaining
+                      </strong>{' '}
+                      ({calorieProgress}% of maintenance/target)
+                    </span>
+                  ) : (
+                    <span className="text-rose-600 font-bold">
+                      Over target by {Math.abs(wellness.caloriesTarget - wellness.caloriesLogged)} kcal
+                    </span>
+                  )
+                ) : (
+                  'Calorie target not set'
+                )}
               </div>
             </article>
 
@@ -983,35 +1056,86 @@ export const WellnessWorkspace: React.FC = () => {
               </div>
 
               <form onSubmit={handleMetricsSave} className="space-y-4 text-xs font-semibold">
-                <div>
-                  <div className="flex justify-between items-center mb-1 text-slate-700">
-                    <span>Height: {height} cm ({(height / 100).toFixed(2)} m)</span>
-                    <span className="font-mono text-slate-500">120 - 220 cm</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5 text-slate-700">
+                      <span>Height (cm)</span>
+                      <span className="font-mono text-[11px] text-slate-500">
+                        {(height / 100).toFixed(2)} m
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setHeight((h) => Math.max(120, Math.round(h - 1)))}
+                        className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={120}
+                        max={220}
+                        step={1}
+                        data-testid="bmi-height-input"
+                        value={height}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v)) setHeight(v);
+                        }}
+                        onBlur={() => setHeight((h) => Math.max(120, Math.min(220, h || 170)))}
+                        className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-slate-50 text-center font-extrabold text-[#243047] focus:outline-none focus:ring-2 focus:ring-[#d45b73]/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setHeight((h) => Math.min(220, Math.round(h + 1)))}
+                        className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min="120"
-                    max="220"
-                    value={height}
-                    onChange={(e) => setHeight(Number(e.target.value))}
-                    className="w-full accent-[#d45b73] cursor-pointer"
-                  />
-                </div>
 
-                <div>
-                  <div className="flex justify-between items-center mb-1 text-slate-700">
-                    <span>Current Weight: {weight} kg</span>
-                    <span className="font-mono text-slate-500">40 - 160 kg</span>
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5 text-slate-700">
+                      <span>Current Weight (kg)</span>
+                      <span className="font-mono text-[11px] text-slate-500">40 - 160 kg</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWeight((w) => Math.max(40, Math.round((w - 0.5) * 10) / 10))
+                        }
+                        className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={40}
+                        max={160}
+                        step={0.5}
+                        data-testid="bmi-weight-input"
+                        value={weight}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v)) setWeight(v);
+                        }}
+                        onBlur={() => setWeight((w) => Math.max(40, Math.min(160, w || 70)))}
+                        className="w-full h-9 px-3 rounded-xl border border-slate-300 bg-slate-50 text-center font-extrabold text-[#243047] focus:outline-none focus:ring-2 focus:ring-[#d45b73]/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWeight((w) => Math.min(160, Math.round((w + 0.5) * 10) / 10))
+                        }
+                        className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min="40"
-                    max="160"
-                    step="0.5"
-                    value={weight}
-                    onChange={(e) => setWeight(Number(e.target.value))}
-                    className="w-full accent-[#d45b73] cursor-pointer"
-                  />
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
@@ -1125,6 +1249,113 @@ export const WellnessWorkspace: React.FC = () => {
                   >
                     <span>🪣 1L Jug</span>
                     <span className="text-[10px] text-sky-600">+1.0 Liter</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Water Goal Reminders Strip */}
+              <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-sky-700" />
+                    <div>
+                      <div className="text-xs font-extrabold text-[#243047]">
+                        Water Goal Reminders
+                      </div>
+                      <div className="text-[10px] text-slate-600">
+                        {wellness.waterTargetLiters > 0
+                          ? `${Math.max(0, Math.round((wellness.waterTargetLiters - wellness.waterLitersLogged) * 100) / 100)}L left to hit your ${wellness.waterTargetLiters}L goal`
+                          : 'Alerts between 8 AM – 10 PM until goal is reached'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-water-reminders-btn"
+                    onClick={async () => {
+                      const next: WaterReminderSettings = {
+                        ...waterReminders,
+                        enabled: !waterReminders.enabled,
+                      };
+                      setWaterReminders(next);
+                      await scheduleWaterReminders(
+                        next,
+                        () => {
+                          const w = useLifeOSStore.getState().wellness;
+                          return {
+                            logged: w.waterLitersLogged,
+                            target: w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+                          };
+                        },
+                        (msg) => showToast(msg)
+                      );
+                      showToast(
+                        next.enabled
+                          ? `💧 Water reminders enabled every ${next.intervalMinutes} min`
+                          : 'Water reminders turned off'
+                      );
+                    }}
+                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${
+                      waterReminders.enabled
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-white text-slate-600 border border-slate-300'
+                    }`}
+                  >
+                    {waterReminders.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-slate-600">Every:</span>
+                    {([45, 60, 90, 120, 180] as const).map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={async () => {
+                          const next: WaterReminderSettings = {
+                            ...waterReminders,
+                            intervalMinutes: mins,
+                          };
+                          setWaterReminders(next);
+                          if (next.enabled) {
+                            await scheduleWaterReminders(
+                              next,
+                              () => {
+                                const w = useLifeOSStore.getState().wellness;
+                                return {
+                                  logged: w.waterLitersLogged,
+                                  target:
+                                    w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+                                };
+                              },
+                              (msg) => showToast(msg)
+                            );
+                          }
+                          showToast(`Reminder interval set to ${mins}m`);
+                        }}
+                        className={`px-2 py-0.5 rounded-lg font-bold cursor-pointer ${
+                          waterReminders.intervalMinutes === mins
+                            ? 'bg-sky-700 text-white'
+                            : 'bg-white text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {mins < 60 ? `${mins}m` : `${mins / 60}h`}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const remaining = Math.max(
+                        0,
+                        (wellness.waterTargetLiters || 2.5) - wellness.waterLitersLogged
+                      );
+                      void triggerWaterReminderNotification(remaining, (msg) => showToast(msg));
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-sky-700 font-bold hover:bg-sky-100 cursor-pointer"
+                  >
+                    Test Alert
                   </button>
                 </div>
               </div>
@@ -2564,8 +2795,13 @@ export const WellnessWorkspace: React.FC = () => {
                 <p className="text-xs text-[#6f7c91]">No meals logged for today yet.</p>
               ) : (
                 <div className="divide-y divide-slate-100 space-y-1">
-                  {mealLogs.map((m) => (
-                    <div key={m.id} className="py-3 flex items-center justify-between gap-3">
+                  {mealLogs.map((m) => {
+                    const isEditing = editingMealId === m.id;
+                    const baseQty = m.quantity && m.quantity > 0 ? m.quantity : 1;
+                    const ratio = isEditing && baseQty > 0 ? editingServings / baseQty : 1;
+                    return (
+                    <div key={m.id} className="py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span className="text-lg">
                           {m.mealType === 'BREAKFAST'
@@ -2607,6 +2843,22 @@ export const WellnessWorkspace: React.FC = () => {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          data-testid={`edit-meal-servings-${m.id}`}
+                          onClick={() => {
+                            if (isEditing) {
+                              setEditingMealId(null);
+                            } else {
+                              setEditingMealId(m.id);
+                              setEditingServings(m.quantity && m.quantity > 0 ? m.quantity : 1);
+                            }
+                          }}
+                          className="text-slate-400 hover:text-emerald-700 transition-colors cursor-pointer p-1"
+                          title="Edit servings / quantity"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             duplicateMealLog(m.id);
                             showToast(`Duplicated "${m.name}"`);
@@ -2626,7 +2878,91 @@ export const WellnessWorkspace: React.FC = () => {
                         </button>
                       </div>
                     </div>
-                  ))}
+
+                    {isEditing && (
+                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-700">
+                            {m.unit === 'g' || m.unit === 'ml' ? `Amount (${m.unit}):` : 'Servings:'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingServings((v) =>
+                                Math.max(m.unit === 'g' || m.unit === 'ml' ? 5 : 0.25, Math.round((v - (m.unit === 'g' || m.unit === 'ml' ? 10 : 0.5)) * 100) / 100)
+                              )
+                            }
+                            className="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold hover:bg-slate-100 cursor-pointer"
+                          >
+                            −
+                          </button>
+                          <input
+                            type="number"
+                            step={m.unit === 'g' || m.unit === 'ml' ? 5 : 0.25}
+                            min={0.25}
+                            value={editingServings}
+                            onChange={(e) =>
+                              setEditingServings(Math.max(0.25, Number(e.target.value) || 0.25))
+                            }
+                            className="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-center font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingServings((v) =>
+                                Math.round((v + (m.unit === 'g' || m.unit === 'ml' ? 10 : 0.5)) * 100) / 100
+                              )
+                            }
+                            className="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold hover:bg-slate-100 cursor-pointer"
+                          >
+                            +
+                          </button>
+                          <span className="text-[11px] font-bold text-orange-700">
+                            → {Math.round(m.calories * ratio)} kcal
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextCal = Math.round(m.calories * ratio);
+                              const nextP = Math.round(m.proteinGrams * ratio * 10) / 10;
+                              const nextC = Math.round(m.carbsGrams * ratio * 10) / 10;
+                              const nextF = Math.round(m.fatGrams * ratio * 10) / 10;
+                              const nextFiber =
+                                m.fiberGrams !== undefined
+                                  ? Math.round(m.fiberGrams * ratio * 10) / 10
+                                  : undefined;
+                              updateMealLog(m.id, {
+                                quantity: editingServings,
+                                calories: nextCal,
+                                proteinGrams: nextP,
+                                carbsGrams: nextC,
+                                fatGrams: nextF,
+                                fiberGrams: nextFiber,
+                                portionDescription: `${editingServings} ${m.unit || 'serving'}${
+                                  editingServings !== 1 && (!m.unit || m.unit === 'serving') ? 's' : ''
+                                }`,
+                              });
+                              setEditingMealId(null);
+                              showToast(`Updated "${m.name}" to ${nextCal} kcal`);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingMealId(null)}
+                            className="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    </div>
+                  );})}
                 </div>
               )}
             </section>
@@ -2715,6 +3051,145 @@ export const WellnessWorkspace: React.FC = () => {
           showToast(`Logged ${meals.length} item(s) to ${meals[0]?.mealType || mealType}!`);
         }}
       />
+
+      {/* Sound, Timer & Notification Preferences Modal */}
+      <AnimatePresence>
+        {soundModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSoundModalOpen(false)}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 40 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="w-5 h-5 text-[#17365d]" />
+                  <h3 className="text-base font-extrabold text-[#243047]">
+                    Sound &amp; Alert Preferences
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSoundModalOpen(false)}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+
+              {/* Timer Sound */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700">
+                  Workout &amp; Rest Timer Sound
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={soundPrefs.timerSound}
+                    onChange={(e) => {
+                      const next: SoundPreferences = {
+                        ...soundPrefs,
+                        timerSound: e.target.value as SoundPreferences['timerSound'],
+                      };
+                      setSoundPrefs(next);
+                      saveSoundPreferences(next);
+                    }}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#243047]"
+                  >
+                    {TIMER_SOUND_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => previewSound(soundPrefs.timerSound, soundPrefs.volume)}
+                    className="px-3 py-2 rounded-xl bg-[#17365d] hover:bg-[#1f477a] text-white text-xs font-bold cursor-pointer flex items-center gap-1"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Notification / Water Reminder Sound */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700">
+                  Notification &amp; Water Reminder Sound
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={soundPrefs.notificationSound}
+                    onChange={(e) => {
+                      const next: SoundPreferences = {
+                        ...soundPrefs,
+                        notificationSound: e.target.value as SoundPreferences['notificationSound'],
+                      };
+                      setSoundPrefs(next);
+                      saveSoundPreferences(next);
+                    }}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#243047]"
+                  >
+                    {NOTIFICATION_SOUND_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => previewSound(soundPrefs.notificationSound, soundPrefs.volume)}
+                    className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Master Volume Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                  <span>Alert Volume</span>
+                  <span className="text-[#17365d]">{Math.round(soundPrefs.volume * 100)}%</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(soundPrefs.volume * 100)}
+                    onChange={(e) => {
+                      const next: SoundPreferences = {
+                        ...soundPrefs,
+                        volume: Number(e.target.value) / 100,
+                      };
+                      setSoundPrefs(next);
+                      saveSoundPreferences(next);
+                    }}
+                    className="flex-1 accent-[#17365d] cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => previewSound(soundPrefs.timerSound, soundPrefs.volume)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    Test
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
