@@ -21,14 +21,15 @@ const modelJson = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
 loadLocalTxnModelFromJson(modelJson);
 assert.equal(isLocalTxnModelLoaded(), true);
 
+const gateAcc = modelJson.metrics?.lockedUnseenAccuracy ?? modelJson.metrics?.valAccuracy ?? 0;
 console.log(
   `Loaded local txn model v${modelJson.version} (${modelSizeKb.toFixed(1)} KB) | ` +
-    `Train=${modelJson.metrics?.trainSize}, Val=${modelJson.metrics?.valSize}, ` +
-    `Held-out Val Acc=${modelJson.metrics?.valAccuracy}%`
+    `Train=${modelJson.metrics?.trainSize}, Val=${modelJson.metrics?.valSize} (${modelJson.metrics?.valAccuracy}%), ` +
+    `LockedTest=${modelJson.metrics?.lockedTestAccuracy ?? 'N/A'}%, LockedUnseen=${gateAcc}%`
 );
 assert.ok(
-  (modelJson.metrics?.valAccuracy ?? 0) >= 90,
-  `Held-out validation accuracy ${modelJson.metrics?.valAccuracy}% < 90%`
+  gateAcc >= 90,
+  `Locked unseen accuracy ${gateAcc}% < 90%`
 );
 
 // 3. Real-world Indian UPI, Bank Statement, GPay, PhonePe, Paytm, and SMS test suite

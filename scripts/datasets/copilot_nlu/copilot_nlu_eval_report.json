@@ -1,0 +1,18 @@
+{
+  "train": {
+    "accuracy": 100.0,
+    "macroF1": 100.0,
+    "samples": 490
+  },
+  "val": {
+    "accuracy": 68.75,
+    "macroF1": 66.06,
+    "samples": 208
+  },
+  "lockedTest": {
+    "accuracy": 52.2,
+    "macroF1": 50.3,
+    "samples": 205
+  },
+  "temperature": 1.45
+}

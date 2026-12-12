@@ -11,6 +11,8 @@ import type { ExpenseCategory } from '@/types/finance';
 export interface TxnClassifierModel {
   version: string;
   modelType: string;
+  temperature?: number;
+  abstainThreshold?: number;
   labels: string[];
   vocab: string[];
   idf: number[];
@@ -20,6 +22,10 @@ export interface TxnClassifierModel {
     trainSize: number;
     valSize: number;
     valAccuracy: number;
+    lockedTestAccuracy?: number;
+    lockedTestMacroF1?: number;
+    lockedUnseenAccuracy?: number;
+    lockedUnseenMacroF1?: number;
     hfValAccuracy?: number;
     augValAccuracy?: number;
   };
@@ -33,6 +39,7 @@ export interface TxnClassificationResult {
   isInvestment: boolean;
   isIncome: boolean;
   usedModel: boolean;
+  abstained?: boolean;
 }
 
 const VALID_EXPENSE_CATEGORIES = new Set<ExpenseCategory>([
@@ -148,7 +155,8 @@ function extractFeatures(text: string): string[] {
 function mapRawLabelToResult(
   rawLabel: string,
   confidence: number,
-  usedModel: boolean
+  usedModel: boolean,
+  abstained = false
 ): TxnClassificationResult {
   const isSelfTransfer = rawLabel === 'SELF_TRANSFER';
   const isInvestment = rawLabel === 'INVESTMENT';
@@ -166,6 +174,7 @@ function mapRawLabelToResult(
     isInvestment,
     isIncome,
     usedModel,
+    abstained,
   };
 }
 
@@ -248,7 +257,7 @@ export function classifyTransactionSync(
     return fallbackKeywordClassify(combined);
   }
 
-  const { idf, weights, bias, labels } = loadedModel;
+  const { idf, weights, bias, labels, temperature = 1.0, abstainThreshold = 0.55 } = loadedModel;
   const sparseIndices: number[] = [];
   const sparseValues: number[] = [];
   let normSq = 0;
@@ -278,6 +287,7 @@ export function classifyTransactionSync(
     for (let k = 0; k < sparseIndices.length; k++) {
       z += wRow[sparseIndices[k]] * sparseValues[k];
     }
+    z /= temperature;
     logits[c] = z;
     if (z > maxLogit) maxLogit = z;
   }
@@ -296,8 +306,9 @@ export function classifyTransactionSync(
 
   const prob = Math.exp(bestLogit - maxLogit) / sumExp;
   const rawLabel = labels[bestIdx];
+  const abstained = prob < abstainThreshold;
 
-  return mapRawLabelToResult(rawLabel, prob * 100, true);
+  return mapRawLabelToResult(rawLabel, prob * 100, true, abstained);
 }
 
 /**

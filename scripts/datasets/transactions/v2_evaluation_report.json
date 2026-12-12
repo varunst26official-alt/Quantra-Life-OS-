@@ -1,0 +1,56 @@
+{
+  "splitSizes": {
+    "train": 3738,
+    "val": 772,
+    "lockedTest": 804,
+    "lockedUnseen": 94
+  },
+  "v1": {
+    "val": {
+      "accuracy": 99.61,
+      "macroF1": 99.61,
+      "ece": 0.0057,
+      "coverageAtThreshold": 100.0,
+      "acceptedAccuracyAtThreshold": 99.61
+    },
+    "lockedTest": {
+      "accuracy": 99.5,
+      "macroF1": 99.45,
+      "ece": 0.0052,
+      "coverageAtThreshold": 99.5,
+      "acceptedAccuracyAtThreshold": 99.88
+    },
+    "lockedUnseen": {
+      "accuracy": 85.11,
+      "macroF1": 86.45,
+      "ece": 0.0738,
+      "coverageAtThreshold": 94.68,
+      "acceptedAccuracyAtThreshold": 88.76
+    }
+  },
+  "v2": {
+    "bestWeightDecay": 0.0001,
+    "temperature": 1.2,
+    "val": {
+      "accuracy": 85.23,
+      "macroF1": 84.35,
+      "ece": 0.0214,
+      "coverageAtThreshold": 85.49,
+      "acceptedAccuracyAtThreshold": 93.64
+    },
+    "lockedTest": {
+      "accuracy": 86.07,
+      "macroF1": 85.42,
+      "ece": 0.0408,
+      "coverageAtThreshold": 87.81,
+      "acceptedAccuracyAtThreshold": 94.9
+    },
+    "lockedUnseen": {
+      "accuracy": 90.43,
+      "macroF1": 90.51,
+      "ece": 0.0742,
+      "coverageAtThreshold": 94.68,
+      "acceptedAccuracyAtThreshold": 93.26
+    }
+  }
+}

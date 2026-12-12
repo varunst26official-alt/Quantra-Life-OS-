@@ -1,6 +1,7 @@
 import { parseSystemActionIntent } from '@/services/aiActionParser';
 import { classifyTransactionSync } from '@/services/localTxnClassifier';
 import type { CopilotConversation } from '../conversation/ConversationService';
+import { predictNluIntentSync } from './LocalNluModel';
 
 export interface CopilotIntentProposal {
   intent: string;
@@ -36,6 +37,19 @@ export function recognizeCopilotIntent(
       missingFields: [],
       confidence: 0.95,
       needsClarification: false,
+    };
+  }
+
+  // 1b. Explicit Out-of-Scope / Unsafe Request Guardrail
+  if (/\b(hack|exploit|bypass\s+otp|scrape|weather|rain|joke|poem|song|capital\s+of|president\s+of)\b/i.test(lower)) {
+    return {
+      intent: 'OUT_OF_SCOPE_OR_AMBIGUOUS',
+      entities: {},
+      missingFields: [],
+      confidence: 0.95,
+      needsClarification: true,
+      clarificationQuestion:
+        'That request is outside Quantra’s supported capabilities. I can help with Finance, Fitness, Nutrition, Tasks, Learning, and Life Admin.',
     };
   }
 
@@ -169,7 +183,7 @@ export function recognizeCopilotIntent(
     };
   }
 
-  if (/\b(net worth|health score|savings rate|income|balance|finance summary)\b/i.test(lower)) {
+  if (/\b(net worth|health score|savings rate|income|balance|finance summary|wealth summary)\b/i.test(lower)) {
     return {
       intent: 'FINANCE_SUMMARY',
       capabilityId: 'finance.get_summary',
@@ -258,11 +272,31 @@ export function recognizeCopilotIntent(
     };
   }
 
+  // 6. Trained on-device NLU intent classifier fallback for unseen paraphrases/typos
+  const nlu = predictNluIntentSync(text);
+  if (nlu.usedModel && !nlu.abstained && nlu.intent !== 'OUT_OF_SCOPE') {
+    const readDefaults: Record<string, Record<string, unknown>> = {
+      'finance.list_expenses': { limit: 5 },
+      'productivity.list_tasks': { status: 'PENDING' },
+    };
+    // Only auto-route read capabilities from NLU without explicit slot parsing
+    if (!nlu.intent.includes('add_') && !nlu.intent.includes('log_') && !nlu.intent.includes('create_') && !nlu.intent.includes('complete_')) {
+      return {
+        intent: `NLU_${nlu.intent.toUpperCase()}`,
+        capabilityId: nlu.intent,
+        entities: readDefaults[nlu.intent] ?? {},
+        missingFields: [],
+        confidence: nlu.confidence,
+        needsClarification: false,
+      };
+    }
+  }
+
   return {
     intent: 'OUT_OF_SCOPE_OR_AMBIGUOUS',
     entities: {},
     missingFields: [],
-    confidence: 0.3,
+    confidence: nlu.usedModel ? nlu.confidence : 0.3,
     needsClarification: true,
     clarificationQuestion:
       'I can help with Finance, Fitness, Nutrition, Tasks, Learning, or Life Admin. Try asking "Show my finance summary", "How many calories today?", or "Add task Pay electricity bill".',
