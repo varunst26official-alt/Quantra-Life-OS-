@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLifeOSStore } from '@/stores/lifeosStore';
+import { useAuthStore } from '@/stores/authStore';
 import { SectionHero } from '@/components/layout/SectionHero';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
@@ -304,7 +305,11 @@ export const WellnessWorkspace: React.FC = () => {
   const [height, setHeight] = useState(wellness.heightCm || 170);
   const [weight, setWeight] = useState(wellness.weightKg || 70);
 
-  // Phase 2: Live Workout Session Builder State
+  // Phase 2: Live Workout Session Builder State (persisted across refreshes per user)
+  const activeAuthUser = useAuthStore((s) => s.user);
+  const liveSetsStorageKey = `quantra_live_sets_${
+    (activeAuthUser?.email || activeAuthUser?.id || 'guest').toLowerCase().replace(/[^a-z0-9]/g, '_')
+  }`;
   const [activeExerciseId, setActiveExerciseId] = useState(EXERCISE_CATALOG[0].id);
   const [workoutDuration, setWorkoutDuration] = useState(45);
   const [workoutNotes, setWorkoutNotes] = useState('');
@@ -318,7 +323,23 @@ export const WellnessWorkspace: React.FC = () => {
       reps: number;
       rpe: number;
     }>
-  >([]);
+  >(() => {
+    try {
+      const raw = localStorage.getItem(liveSetsStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(liveSetsStorageKey, JSON.stringify(liveSets));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [liveSets, liveSetsStorageKey]);
 
   // Current Set Inputs
   const [currentWeight, setCurrentWeight] = useState(60);
