@@ -43,11 +43,16 @@ import {
   Bell,
   Volume2,
   Pencil,
+  Upload,
 } from 'lucide-react';
 import {
   getSoundPreferences,
   saveSoundPreferences,
   previewSound,
+  getCustomSounds,
+  addCustomSound,
+  deleteCustomSound,
+  CustomSoundItem,
   TIMER_SOUND_OPTIONS,
   NOTIFICATION_SOUND_OPTIONS,
   SoundPreferences,
@@ -345,6 +350,7 @@ export const WellnessWorkspace: React.FC = () => {
   // Sound & Notification Preferences State
   const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [soundPrefs, setSoundPrefs] = useState<SoundPreferences>(() => getSoundPreferences());
+  const [customSounds, setCustomSounds] = useState<CustomSoundItem[]>(() => getCustomSounds());
 
   useModalDismiss(soundModalOpen, () => setSoundModalOpen(false), 'sound-preferences');
 
@@ -3111,6 +3117,11 @@ export const WellnessWorkspace: React.FC = () => {
                         {opt.label}
                       </option>
                     ))}
+                    {customSounds.map((cs) => (
+                      <option key={cs.id} value={`custom:${cs.id}`}>
+                        🎵 {cs.name} (Custom)
+                      </option>
+                    ))}
                   </select>
                   <button
                     type="button"
@@ -3144,6 +3155,11 @@ export const WellnessWorkspace: React.FC = () => {
                     {NOTIFICATION_SOUND_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
                         {opt.label}
+                      </option>
+                    ))}
+                    {customSounds.map((cs) => (
+                      <option key={cs.id} value={`custom:${cs.id}`}>
+                        🎵 {cs.name} (Custom)
                       </option>
                     ))}
                   </select>
@@ -3188,6 +3204,85 @@ export const WellnessWorkspace: React.FC = () => {
                     Test
                   </button>
                 </div>
+              </div>
+
+              {/* Custom Audio Upload */}
+              <div className="pt-3 border-t border-slate-100 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    Custom Sounds ({customSounds.length})
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Add Custom Sound</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          showToast('Please choose an audio clip under 2 MB');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            try {
+                              const added = addCustomSound(file.name, reader.result);
+                              setCustomSounds(getCustomSounds());
+                              showToast(`Added custom sound "${added.name}"`);
+                            } catch {
+                              showToast('Storage full — remove an old custom sound first');
+                            }
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {customSounds.length > 0 ? (
+                  <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                    {customSounds.map((cs) => (
+                      <div
+                        key={cs.id}
+                        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                      >
+                        <span className="font-bold text-[#243047] truncate">🎵 {cs.name}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => previewSound(`custom:${cs.id}`, soundPrefs.volume)}
+                            className="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-[#17365d] font-bold cursor-pointer"
+                          >
+                            Play
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteCustomSound(cs.id);
+                              setCustomSounds(getCustomSounds());
+                              setSoundPrefs(getSoundPreferences());
+                              showToast(`Removed "${cs.name}"`);
+                            }}
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title="Delete custom sound"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    Upload your own .mp3, .wav, or .ogg tone (under 2 MB) to use for timers or water alerts.
+                  </p>
+                )}
               </div>
             </motion.div>
           </motion.div>

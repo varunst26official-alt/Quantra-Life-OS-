@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useFinanceStore } from '@/stores/financeStore';
 import { useLifeOSStore } from '@/stores/lifeosStore';
@@ -31,6 +31,46 @@ export const LifeOSHeader: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [isDataSettingsOpen, setIsDataSettingsOpen] = useState(false);
+  const profileDropdownRef = useRef<HTMLDivElement | null>(null);
+  const currencyDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isProfileOpen && !isCurrencyOpen) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        isProfileOpen &&
+        profileDropdownRef.current &&
+        target &&
+        !profileDropdownRef.current.contains(target)
+      ) {
+        setIsProfileOpen(false);
+      }
+      if (
+        isCurrencyOpen &&
+        currencyDropdownRef.current &&
+        target &&
+        !currencyDropdownRef.current.contains(target)
+      ) {
+        setIsCurrencyOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsProfileOpen(false);
+        setIsCurrencyOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isProfileOpen, isCurrencyOpen]);
   const isSuperAdmin = user?.email?.toLowerCase().trim() === 'admin@quantra.io';
 
   const userInitials = user?.fullName
@@ -86,7 +126,7 @@ export const LifeOSHeader: React.FC = () => {
         )}
 
         {/* Currency Switcher */}
-        <div className="relative shrink-0" id="tour-currency-switcher">
+        <div ref={currencyDropdownRef} className="relative shrink-0" id="tour-currency-switcher">
           <button
             onClick={() => {
               setIsCurrencyOpen(!isCurrencyOpen);
@@ -144,7 +184,7 @@ export const LifeOSHeader: React.FC = () => {
         </button>
 
         {/* User Profile Dropdown Button */}
-        <div className="relative shrink-0">
+        <div ref={profileDropdownRef} className="relative shrink-0">
           <button
             onClick={() => {
               setIsProfileOpen(!isProfileOpen);

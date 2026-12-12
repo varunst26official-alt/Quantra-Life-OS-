@@ -1,4 +1,4 @@
-export type SoundEffectId =
+export type BuiltInSoundEffectId =
   | 'digital_beep'
   | 'boxing_bell'
   | 'soft_chime'
@@ -7,10 +7,63 @@ export type SoundEffectId =
   | 'pulse_alert'
   | 'silent';
 
+export type SoundEffectId = BuiltInSoundEffectId | `custom:${string}`;
+
+export interface CustomSoundItem {
+  id: string;
+  name: string;
+  dataUrl: string;
+}
+
 export interface SoundPreferences {
   timerSound: SoundEffectId;
   notificationSound: SoundEffectId;
   volume: number; // 0.0 to 1.0
+}
+
+const CUSTOM_SOUNDS_KEY = 'quantra_custom_sounds_v1';
+
+export function getCustomSounds(): CustomSoundItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_SOUNDS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addCustomSound(name: string, dataUrl: string): CustomSoundItem {
+  const item: CustomSoundItem = {
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: name.replace(/\.[^/.]+$/, '').slice(0, 40) || 'Custom Sound',
+    dataUrl,
+  };
+  if (typeof window !== 'undefined') {
+    const next = [...getCustomSounds(), item];
+    window.localStorage.setItem(CUSTOM_SOUNDS_KEY, JSON.stringify(next));
+  }
+  return item;
+}
+
+export function deleteCustomSound(id: string): void {
+  if (typeof window === 'undefined') return;
+  const next = getCustomSounds().filter((s) => s.id !== id);
+  window.localStorage.setItem(CUSTOM_SOUNDS_KEY, JSON.stringify(next));
+  // Reset any preference pointing to the deleted sound
+  const prefs = getSoundPreferences();
+  let changed = false;
+  if (prefs.timerSound === `custom:${id}`) {
+    prefs.timerSound = 'digital_beep';
+    changed = true;
+  }
+  if (prefs.notificationSound === `custom:${id}`) {
+    prefs.notificationSound = 'water_drop';
+    changed = true;
+  }
+  if (changed) saveSoundPreferences(prefs);
 }
 
 export const TIMER_SOUND_OPTIONS: Array<{ id: SoundEffectId; label: string }> = [
@@ -80,6 +133,24 @@ function playToneSequence(
       navigator.vibrate([180, 90, 180]);
     }
     return;
+  }
+
+  if (soundId.startsWith('custom:')) {
+    const customId = soundId.slice('custom:'.length);
+    const custom = getCustomSounds().find((s) => s.id === customId);
+    if (custom?.dataUrl) {
+      try {
+        const audio = new Audio(custom.dataUrl);
+        audio.volume = Math.max(0, Math.min(1, volume));
+        void audio.play().catch(() => {});
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([150, 80, 150]);
+        }
+        return;
+      } catch {
+        // Fall through to digital_beep if custom playback fails
+      }
+    }
   }
 
   try {
