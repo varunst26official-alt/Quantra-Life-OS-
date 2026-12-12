@@ -24,8 +24,7 @@ export interface FoodVisionAnalysisResult {
   errorMessage?: string;
 }
 
-interface LocalFoodSpec {
-  keywords: string[];
+interface TrainedClassNutrition {
   foodName: string;
   category: string;
   defaultGrams: number;
@@ -40,135 +39,303 @@ interface LocalFoodSpec {
   };
 }
 
-const LOCAL_IMAGENET_FOOD_MAP: LocalFoodSpec[] = [
-  {
-    keywords: ['pizza'],
-    foodName: 'Pizza (Cheese / Mixed Topping)',
-    category: 'Baked / Fast Food',
-    defaultGrams: 150,
-    defaultQuantity: '2 slices (~150g)',
-    preparationMethod: 'Baked',
-    per100g: { calories: 266, proteinGrams: 11.4, carbsGrams: 33.3, fatGrams: 9.7, fiberGrams: 2.3 },
-  },
-  {
-    keywords: ['cheeseburger', 'hamburger'],
-    foodName: 'Burger / Cheeseburger',
+/**
+ * Verified per-100g nutrition profiles for all 32 trained classes in
+ * quantra-food-classifier.onnx (rajistics/indian_food_images + ethz/food101).
+ */
+export const TRAINED_FOOD_NUTRITION: Record<string, TrainedClassNutrition> = {
+  burger: {
+    foodName: 'Burger',
     category: 'Fast Food',
     defaultGrams: 180,
     defaultQuantity: '1 burger (~180g)',
     preparationMethod: 'Grilled / Pan-seared',
     per100g: { calories: 263, proteinGrams: 13.3, carbsGrams: 25.0, fatGrams: 12.1, fiberGrams: 1.5 },
   },
-  {
-    keywords: ['burrito', 'taco'],
-    foodName: 'Wrap / Burrito / Roll',
-    category: 'Mixed Meal',
-    defaultGrams: 220,
-    defaultQuantity: '1 wrap (~220g)',
-    preparationMethod: 'Grilled / Wrapped',
-    per100g: { calories: 206, proteinGrams: 9.2, carbsGrams: 26.4, fatGrams: 7.0, fiberGrams: 3.1 },
+  butter_naan: {
+    foodName: 'Butter Naan',
+    category: 'Indian Bread',
+    defaultGrams: 90,
+    defaultQuantity: '1 naan (~90g)',
+    preparationMethod: 'Tandoor Baked',
+    per100g: { calories: 310, proteinGrams: 8.5, carbsGrams: 50.0, fatGrams: 8.2, fiberGrams: 2.1 },
   },
-  {
-    keywords: ['carbonara', 'spaghetti', 'pasta', 'noodle'],
-    foodName: 'Pasta / Noodles Dish',
-    category: 'Grains / Meal',
+  chai: {
+    foodName: 'Masala Chai / Milk Tea',
+    category: 'Beverage',
+    defaultGrams: 150,
+    defaultQuantity: '1 cup (~150ml)',
+    preparationMethod: 'Simmered with Milk',
+    per100g: { calories: 58, proteinGrams: 2.0, carbsGrams: 8.0, fatGrams: 2.0, fiberGrams: 0 },
+  },
+  chapati: {
+    foodName: 'Whole Wheat Chapati / Roti',
+    category: 'Indian Bread',
+    defaultGrams: 70,
+    defaultQuantity: '2 chapatis (~70g)',
+    preparationMethod: 'Tawa Roasted',
+    per100g: { calories: 297, proteinGrams: 9.8, carbsGrams: 55.8, fatGrams: 3.7, fiberGrams: 7.5 },
+  },
+  chole_bhature: {
+    foodName: 'Chole Bhature',
+    category: 'Indian Meal',
+    defaultGrams: 300,
+    defaultQuantity: '1 plate (~300g)',
+    preparationMethod: 'Simmered & Deep-fried',
+    per100g: { calories: 245, proteinGrams: 6.8, carbsGrams: 30.5, fatGrams: 10.6, fiberGrams: 3.8 },
+  },
+  dal_makhani: {
+    foodName: 'Dal Makhani',
+    category: 'Indian Meal',
     defaultGrams: 220,
     defaultQuantity: '1 bowl (~220g)',
-    preparationMethod: 'Boiled & Tossed',
-    per100g: { calories: 158, proteinGrams: 5.8, carbsGrams: 25.1, fatGrams: 3.8, fiberGrams: 1.8 },
+    preparationMethod: 'Slow-simmered Lentils',
+    per100g: { calories: 156, proteinGrams: 6.5, carbsGrams: 15.8, fatGrams: 7.4, fiberGrams: 4.1 },
   },
-  {
-    keywords: ['french loaf', 'bagel', 'croissant', 'pretzel', 'toast', 'bakery'],
-    foodName: 'Bread / Bakery Item',
-    category: 'Bakery',
-    defaultGrams: 75,
-    defaultQuantity: '2 slices / 1 piece (~75g)',
-    preparationMethod: 'Baked',
-    per100g: { calories: 274, proteinGrams: 8.9, carbsGrams: 49.0, fatGrams: 4.5, fiberGrams: 3.2 },
+  dhokla: {
+    foodName: 'Khaman Dhokla',
+    category: 'Indian Snack',
+    defaultGrams: 120,
+    defaultQuantity: '3 pieces (~120g)',
+    preparationMethod: 'Steamed',
+    per100g: { calories: 152, proteinGrams: 5.8, carbsGrams: 23.0, fatGrams: 4.0, fiberGrams: 2.2 },
   },
-  {
-    keywords: ['soup bowl', 'consomme', 'hot pot', 'stew'],
-    foodName: 'Soup / Curry Bowl',
-    category: 'Bowl Meal',
+  fried_rice: {
+    foodName: 'Fried Rice',
+    category: 'Rice Meal',
     defaultGrams: 250,
     defaultQuantity: '1 bowl (~250g)',
-    preparationMethod: 'Simmered',
-    per100g: { calories: 85, proteinGrams: 4.2, carbsGrams: 10.5, fatGrams: 2.8, fiberGrams: 2.0 },
+    preparationMethod: 'Stir-fried',
+    per100g: { calories: 168, proteinGrams: 4.2, carbsGrams: 26.5, fatGrams: 4.8, fiberGrams: 1.2 },
   },
-  {
-    keywords: ['espresso', 'coffee', 'cup', 'mug'],
-    foodName: 'Coffee / Milk Beverage',
-    category: 'Beverage',
+  idli: {
+    foodName: 'Steamed Idli',
+    category: 'South Indian',
+    defaultGrams: 120,
+    defaultQuantity: '2 idlis (~120g)',
+    preparationMethod: 'Steamed',
+    per100g: { calories: 130, proteinGrams: 3.8, carbsGrams: 26.5, fatGrams: 0.6, fiberGrams: 1.4 },
+  },
+  jalebi: {
+    foodName: 'Jalebi',
+    category: 'Indian Sweet',
+    defaultGrams: 80,
+    defaultQuantity: '2 pieces (~80g)',
+    preparationMethod: 'Deep-fried & Syruped',
+    per100g: { calories: 360, proteinGrams: 2.2, carbsGrams: 64.0, fatGrams: 10.8, fiberGrams: 0.6 },
+  },
+  kaathi_rolls: {
+    foodName: 'Kathi Roll / Wrap',
+    category: 'Indian Street Food',
     defaultGrams: 200,
-    defaultQuantity: '1 cup (~200ml)',
-    preparationMethod: 'Brewed',
-    per100g: { calories: 42, proteinGrams: 2.1, carbsGrams: 4.8, fatGrams: 1.6, fiberGrams: 0 },
+    defaultQuantity: '1 roll (~200g)',
+    preparationMethod: 'Griddle Wrapped',
+    per100g: { calories: 220, proteinGrams: 9.5, carbsGrams: 26.0, fatGrams: 8.5, fiberGrams: 2.0 },
   },
-  {
-    keywords: ['ice cream', 'ice lolly', 'gelato'],
-    foodName: 'Ice Cream / Frozen Dessert',
+  kadai_paneer: {
+    foodName: 'Kadai Paneer',
+    category: 'Indian Curry',
+    defaultGrams: 200,
+    defaultQuantity: '1 bowl (~200g)',
+    preparationMethod: 'Pan-cooked Curry',
+    per100g: { calories: 215, proteinGrams: 10.8, carbsGrams: 7.5, fatGrams: 15.8, fiberGrams: 1.6 },
+  },
+  kulfi: {
+    foodName: 'Kulfi',
+    category: 'Dessert',
+    defaultGrams: 80,
+    defaultQuantity: '1 stick (~80g)',
+    preparationMethod: 'Frozen Dairy',
+    per100g: { calories: 225, proteinGrams: 5.5, carbsGrams: 25.0, fatGrams: 11.5, fiberGrams: 0 },
+  },
+  masala_dosa: {
+    foodName: 'Masala Dosa',
+    category: 'South Indian',
+    defaultGrams: 180,
+    defaultQuantity: '1 masala dosa (~180g)',
+    preparationMethod: 'Griddle Roasted',
+    per100g: { calories: 195, proteinGrams: 4.2, carbsGrams: 28.0, fatGrams: 7.2, fiberGrams: 2.3 },
+  },
+  momos: {
+    foodName: 'Steamed Momos / Dumplings',
+    category: 'Snack / Meal',
+    defaultGrams: 160,
+    defaultQuantity: '6 pieces (~160g)',
+    preparationMethod: 'Steamed',
+    per100g: { calories: 165, proteinGrams: 7.2, carbsGrams: 24.5, fatGrams: 4.2, fiberGrams: 1.5 },
+  },
+  paani_puri: {
+    foodName: 'Pani Puri',
+    category: 'Indian Snack',
+    defaultGrams: 140,
+    defaultQuantity: '6 puris (~140g)',
+    preparationMethod: 'Crisp & Spiced Water',
+    per100g: { calories: 185, proteinGrams: 3.4, carbsGrams: 29.0, fatGrams: 6.2, fiberGrams: 2.1 },
+  },
+  pakode: {
+    foodName: 'Pakora / Pakode',
+    category: 'Indian Snack',
+    defaultGrams: 100,
+    defaultQuantity: '4–5 pieces (~100g)',
+    preparationMethod: 'Deep-fried',
+    per100g: { calories: 285, proteinGrams: 6.2, carbsGrams: 28.0, fatGrams: 16.5, fiberGrams: 3.0 },
+  },
+  pav_bhaji: {
+    foodName: 'Pav Bhaji',
+    category: 'Indian Meal',
+    defaultGrams: 280,
+    defaultQuantity: '1 plate (~280g)',
+    preparationMethod: 'Simmered & Buttered',
+    per100g: { calories: 190, proteinGrams: 4.6, carbsGrams: 26.2, fatGrams: 7.4, fiberGrams: 2.9 },
+  },
+  pizza: {
+    foodName: 'Pizza',
+    category: 'Fast Food',
+    defaultGrams: 150,
+    defaultQuantity: '2 slices (~150g)',
+    preparationMethod: 'Baked',
+    per100g: { calories: 266, proteinGrams: 11.4, carbsGrams: 33.3, fatGrams: 9.7, fiberGrams: 2.3 },
+  },
+  samosa: {
+    foodName: 'Samosa',
+    category: 'Indian Snack',
+    defaultGrams: 100,
+    defaultQuantity: '2 samosas (~100g)',
+    preparationMethod: 'Deep-fried',
+    per100g: { calories: 262, proteinGrams: 4.5, carbsGrams: 29.5, fatGrams: 14.0, fiberGrams: 2.4 },
+  },
+  caesar_salad: {
+    foodName: 'Caesar Salad',
+    category: 'Salad',
+    defaultGrams: 200,
+    defaultQuantity: '1 bowl (~200g)',
+    preparationMethod: 'Fresh Tossed',
+    per100g: { calories: 145, proteinGrams: 6.5, carbsGrams: 6.8, fatGrams: 10.4, fiberGrams: 1.8 },
+  },
+  club_sandwich: {
+    foodName: 'Club Sandwich',
+    category: 'Sandwich',
+    defaultGrams: 220,
+    defaultQuantity: '1 sandwich (~220g)',
+    preparationMethod: 'Toasted',
+    per100g: { calories: 235, proteinGrams: 12.2, carbsGrams: 22.5, fatGrams: 10.6, fiberGrams: 1.8 },
+  },
+  donuts: {
+    foodName: 'Donuts',
+    category: 'Bakery / Dessert',
+    defaultGrams: 75,
+    defaultQuantity: '1 donut (~75g)',
+    preparationMethod: 'Fried & Glazed',
+    per100g: { calories: 412, proteinGrams: 5.0, carbsGrams: 49.0, fatGrams: 22.0, fiberGrams: 1.4 },
+  },
+  french_fries: {
+    foodName: 'French Fries',
+    category: 'Sides',
+    defaultGrams: 120,
+    defaultQuantity: '1 medium (~120g)',
+    preparationMethod: 'Fried',
+    per100g: { calories: 312, proteinGrams: 3.4, carbsGrams: 41.4, fatGrams: 14.7, fiberGrams: 3.8 },
+  },
+  grilled_salmon: {
+    foodName: 'Grilled Salmon',
+    category: 'Protein',
+    defaultGrams: 160,
+    defaultQuantity: '1 fillet (~160g)',
+    preparationMethod: 'Grilled',
+    per100g: { calories: 206, proteinGrams: 22.1, carbsGrams: 0, fatGrams: 12.4, fiberGrams: 0 },
+  },
+  hamburger: {
+    foodName: 'Hamburger',
+    category: 'Fast Food',
+    defaultGrams: 180,
+    defaultQuantity: '1 burger (~180g)',
+    preparationMethod: 'Grilled',
+    per100g: { calories: 254, proteinGrams: 13.5, carbsGrams: 24.5, fatGrams: 11.2, fiberGrams: 1.4 },
+  },
+  ice_cream: {
+    foodName: 'Ice Cream',
     category: 'Dessert',
     defaultGrams: 100,
     defaultQuantity: '1 scoop (~100g)',
     preparationMethod: 'Frozen',
     per100g: { calories: 207, proteinGrams: 3.5, carbsGrams: 23.6, fatGrams: 11.0, fiberGrams: 0.7 },
   },
-  {
-    keywords: ['orange', 'lemon'],
-    foodName: 'Orange / Citrus Fruit',
-    category: 'Fruit',
-    defaultGrams: 130,
-    defaultQuantity: '1 medium (~130g)',
-    preparationMethod: 'Fresh / Raw',
-    per100g: { calories: 47, proteinGrams: 0.9, carbsGrams: 11.8, fatGrams: 0.1, fiberGrams: 2.4 },
+  omelette: {
+    foodName: 'Omelette',
+    category: 'Breakfast / Protein',
+    defaultGrams: 120,
+    defaultQuantity: '2-egg omelette (~120g)',
+    preparationMethod: 'Pan-cooked',
+    per100g: { calories: 154, proteinGrams: 10.6, carbsGrams: 1.2, fatGrams: 11.7, fiberGrams: 0 },
   },
-  {
-    keywords: ['granny smith', 'apple', 'pomegranate', 'fig', 'strawberry', 'pineapple'],
-    foodName: 'Fresh Fruit',
-    category: 'Fruit',
+  pancakes: {
+    foodName: 'Pancakes',
+    category: 'Breakfast',
     defaultGrams: 150,
-    defaultQuantity: '1 medium (~150g)',
-    preparationMethod: 'Fresh / Raw',
-    per100g: { calories: 52, proteinGrams: 0.4, carbsGrams: 13.8, fatGrams: 0.2, fiberGrams: 2.4 },
+    defaultQuantity: '2 pancakes (~150g)',
+    preparationMethod: 'Griddle Cooked',
+    per100g: { calories: 227, proteinGrams: 6.4, carbsGrams: 28.3, fatGrams: 9.7, fiberGrams: 1.1 },
   },
-  {
-    keywords: ['broccoli', 'cauliflower', 'bell pepper', 'cucumber', 'zucchini', 'mushroom', 'cabbage'],
-    foodName: 'Mixed Vegetables / Salad',
-    category: 'Vegetables',
-    defaultGrams: 150,
-    defaultQuantity: '1 bowl (~150g)',
-    preparationMethod: 'Raw / Steamed',
-    per100g: { calories: 34, proteinGrams: 2.4, carbsGrams: 6.2, fatGrams: 0.3, fiberGrams: 2.8 },
+  spaghetti_bolognese: {
+    foodName: 'Spaghetti Bolognese',
+    category: 'Pasta / Meal',
+    defaultGrams: 260,
+    defaultQuantity: '1 bowl (~260g)',
+    preparationMethod: 'Boiled & Simmered',
+    per100g: { calories: 138, proteinGrams: 7.5, carbsGrams: 16.5, fatGrams: 4.5, fiberGrams: 1.6 },
   },
-  {
-    keywords: ['mashed potato', 'french fries'],
-    foodName: 'Cooked Potatoes',
-    category: 'Sides',
-    defaultGrams: 150,
-    defaultQuantity: '1 serving (~150g)',
-    preparationMethod: 'Cooked',
-    per100g: { calories: 113, proteinGrams: 2.0, carbsGrams: 17.5, fatGrams: 4.0, fiberGrams: 1.8 },
-  },
-  {
-    keywords: ['meat loaf', 'rotisserie', 'drumstick', 'steak'],
-    foodName: 'Cooked Meat / Poultry Portion',
+  steak: {
+    foodName: 'Grilled Steak',
     category: 'Protein',
-    defaultGrams: 150,
-    defaultQuantity: '1 portion (~150g)',
-    preparationMethod: 'Roasted / Grilled',
-    per100g: { calories: 195, proteinGrams: 26.0, carbsGrams: 1.5, fatGrams: 9.0, fiberGrams: 0 },
+    defaultGrams: 180,
+    defaultQuantity: '1 portion (~180g)',
+    preparationMethod: 'Grilled / Seared',
+    per100g: { calories: 242, proteinGrams: 26.5, carbsGrams: 0, fatGrams: 14.5, fiberGrams: 0 },
   },
-];
+  waffles: {
+    foodName: 'Waffles',
+    category: 'Breakfast',
+    defaultGrams: 120,
+    defaultQuantity: '1–2 waffles (~120g)',
+    preparationMethod: 'Waffle Iron',
+    per100g: { calories: 291, proteinGrams: 7.9, carbsGrams: 33.0, fatGrams: 14.1, fiberGrams: 1.7 },
+  },
+};
 
-let cachedMobileNetModel: any = null;
+interface ModelMetadata {
+  modelName: string;
+  valTop1Accuracy: number;
+  valTop3Accuracy: number;
+  rawLabels: string[];
+  labels: string[];
+}
 
-async function getLocalMobileNetModel() {
-  if (cachedMobileNetModel) return cachedMobileNetModel;
-  const tf = await import('@tensorflow/tfjs');
-  await tf.ready();
-  const mobilenet = await import('@tensorflow-models/mobilenet');
-  cachedMobileNetModel = await mobilenet.load({ version: 2, alpha: 0.5 });
-  return cachedMobileNetModel;
+let cachedOnnxSession: any = null;
+let cachedMetadata: ModelMetadata | null = null;
+
+async function getOnnxSessionAndMeta() {
+  if (cachedOnnxSession && cachedMetadata) {
+    return { session: cachedOnnxSession, meta: cachedMetadata };
+  }
+
+  const ort = await import('onnxruntime-web');
+  ort.env.wasm.wasmPaths = './ort/';
+  ort.env.wasm.numThreads = 1;
+
+  const [metaRes, session] = await Promise.all([
+    fetch('./models/quantra-food-labels.json'),
+    ort.InferenceSession.create('./models/quantra-food-classifier.onnx', {
+      executionProviders: ['wasm'],
+    }),
+  ]);
+
+  if (!metaRes.ok) {
+    throw new Error('Could not load local food labels metadata');
+  }
+  const meta = (await metaRes.json()) as ModelMetadata;
+  cachedOnnxSession = session;
+  cachedMetadata = meta;
+  return { session, meta };
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -179,6 +346,52 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error('Failed to load food image'));
     img.src = src;
   });
+}
+
+function imageToNormalizedNCHWTensor(img: HTMLImageElement): Float32Array {
+  const size = 224;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+  // Center-crop square before scaling to 224x224 (matches torchvision Resize+CenterCrop)
+  const minSide = Math.min(img.width, img.height);
+  const sx = Math.max(0, (img.width - minSide) / 2);
+  const sy = Math.max(0, (img.height - minSide) / 2);
+  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+  const { data } = ctx.getImageData(0, 0, size, size);
+  const mean = [0.485, 0.456, 0.406];
+  const std = [0.229, 0.224, 0.225];
+  const floatData = new Float32Array(3 * size * size);
+  const planeSize = size * size;
+
+  for (let i = 0; i < planeSize; i++) {
+    const r = data[i * 4] / 255;
+    const g = data[i * 4 + 1] / 255;
+    const b = data[i * 4 + 2] / 255;
+    floatData[i] = (r - mean[0]) / std[0];
+    floatData[planeSize + i] = (g - mean[1]) / std[1];
+    floatData[2 * planeSize + i] = (b - mean[2]) / std[2];
+  }
+  return floatData;
+}
+
+function softmax(logits: Float32Array): number[] {
+  let maxVal = -Infinity;
+  for (let i = 0; i < logits.length; i++) {
+    if (logits[i] > maxVal) maxVal = logits[i];
+  }
+  const exps = new Array<number>(logits.length);
+  let sum = 0;
+  for (let i = 0; i < logits.length; i++) {
+    const v = Math.exp(logits[i] - maxVal);
+    exps[i] = v;
+    sum += v;
+  }
+  return exps.map((v) => v / (sum || 1));
 }
 
 function matchHintToVerifiedFoods(mealHint: string): RecognizedFoodItem[] {
@@ -239,8 +452,8 @@ export async function fileToCompressedDataUrl(file: File, maxDim = 1024): Promis
 }
 
 /**
- * 100% In-App On-Device Food Photo Recognition (TensorFlow.js MobileNet v2).
- * Requires zero API keys, zero Ollama, and works offline in Web & Capacitor APK.
+ * 100% Offline In-App Food Photo Recognition using our custom-trained
+ * EfficientNet-B0 ONNX model (rajistics/indian_food_images + ethz/food101).
  */
 export async function analyzeFoodPhotos(params: {
   images: string[];
@@ -256,11 +469,11 @@ export async function analyzeFoodPhotos(params: {
   }
 
   try {
-    const model = await getLocalMobileNetModel();
+    const ort = await import('onnxruntime-web');
+    const { session, meta } = await getOnnxSessionAndMeta();
     const collectedItems: RecognizedFoodItem[] = [];
     const seenNames = new Set<string>();
 
-    // First include any verified foods explicitly named in user's hint
     if (params.mealHint) {
       for (const hItem of matchHintToVerifiedFoods(params.mealHint)) {
         if (!seenNames.has(hItem.foodName)) {
@@ -272,104 +485,60 @@ export async function analyzeFoodPhotos(params: {
 
     for (let imgIdx = 0; imgIdx < Math.min(3, params.images.length); imgIdx++) {
       const imgEl = await loadImageElement(params.images[imgIdx]);
-      const predictions: Array<{ className: string; probability: number }> =
-        await model.classify(imgEl, 5);
+      const inputData = imageToNormalizedNCHWTensor(imgEl);
+      const tensor = new ort.Tensor('float32', inputData, [1, 3, 224, 224]);
+      const outputs = await session.run({ input: tensor });
+      const logits = outputs.logits.data as Float32Array;
+      const probs = softmax(logits);
 
-      let matchedThisImage = false;
-      for (const pred of predictions) {
-        const clsLower = pred.className.toLowerCase();
-        const confidence: 'low' | 'medium' | 'high' =
-          pred.probability >= 0.45 ? 'high' : pred.probability >= 0.18 ? 'medium' : 'low';
+      const ranked = probs
+        .map((prob, idx) => ({
+          rawLabel: meta.rawLabels[idx],
+          displayLabel: meta.labels[idx],
+          prob,
+        }))
+        .sort((a, b) => b.prob - a.prob);
 
-        // Check VERIFIED_FOOD_DATABASE first (e.g. banana)
-        for (const vf of VERIFIED_FOOD_DATABASE) {
-          const firstWord = vf.name.toLowerCase().split(/[\s/(]/)[0];
-          if (firstWord.length > 3 && clsLower.includes(firstWord) && !seenNames.has(vf.name)) {
-            const calc = calculateFromPer100g(vf.per100g, vf.defaultServingGrams);
-            seenNames.add(vf.name);
-            collectedItems.push({
-              id: `tfjs_${imgIdx}_${vf.id}_${Date.now()}`,
-              foodName: vf.name,
-              category: vf.category,
-              estimatedQuantity: vf.defaultServingLabel,
-              estimatedGrams: vf.defaultServingGrams,
-              calories: calc.calories,
-              proteinGrams: calc.proteinGrams,
-              carbsGrams: calc.carbsGrams,
-              fatGrams: calc.fatGrams,
-              fiberGrams: calc.fiberGrams,
-              preparationMethod: 'On-device visual match',
-              confidence,
-              estimationNotes: `Detected "${pred.className}" (${Math.round(pred.probability * 100)}%) on-device. Confirm portion grams before saving.`,
-            });
-            matchedThisImage = true;
-            break;
-          }
-        }
-        if (matchedThisImage) break;
+      const top = ranked[0];
+      const runnerUp = ranked[1];
+      const spec = TRAINED_FOOD_NUTRITION[top.rawLabel];
+      const confidence: 'low' | 'medium' | 'high' =
+        top.prob >= 0.55 ? 'high' : top.prob >= 0.25 ? 'medium' : 'low';
 
-        // Check extended ImageNet food map
-        const spec = LOCAL_IMAGENET_FOOD_MAP.find((m) =>
-          m.keywords.some((kw) => clsLower.includes(kw))
-        );
-        if (spec && !seenNames.has(spec.foodName)) {
-          const calc = calculateFromPer100g(spec.per100g, spec.defaultGrams);
-          seenNames.add(spec.foodName);
-          collectedItems.push({
-            id: `tfjs_${imgIdx}_${Date.now()}_${collectedItems.length}`,
-            foodName: spec.foodName,
-            category: spec.category,
-            estimatedQuantity: spec.defaultQuantity,
-            estimatedGrams: spec.defaultGrams,
-            calories: calc.calories,
-            proteinGrams: calc.proteinGrams,
-            carbsGrams: calc.carbsGrams,
-            fatGrams: calc.fatGrams,
-            fiberGrams: calc.fiberGrams,
-            preparationMethod: spec.preparationMethod,
-            confidence,
-            estimationNotes: `Detected "${pred.className}" (${Math.round(pred.probability * 100)}%) locally on-device. Confirm dish & portion size.`,
-          });
-          matchedThisImage = true;
-          break;
-        }
-      }
-
-      // Honest fallback if MobileNet saw generic dishware (plate/tray) or unrecognized regional dish
-      if (!matchedThisImage && collectedItems.length === 0) {
-        const topLabel = predictions[0]?.className || 'Plated Meal';
-        const topPct = Math.round((predictions[0]?.probability || 0) * 100);
+      if (spec && !seenNames.has(spec.foodName)) {
+        const calc = calculateFromPer100g(spec.per100g, spec.defaultGrams);
+        seenNames.add(spec.foodName);
         collectedItems.push({
-          id: `tfjs_fallback_${imgIdx}_${Date.now()}`,
-          foodName: params.mealHint?.trim() || `Plated Meal (${topLabel})`,
-          category: 'Mixed Meal',
-          estimatedQuantity: '1 serving (~200g)',
-          estimatedGrams: 200,
-          calories: 320,
-          proteinGrams: 12,
-          carbsGrams: 42,
-          fatGrams: 10,
-          fiberGrams: 4,
-          preparationMethod: 'Home / Plated',
-          confidence: 'low',
-          estimationNotes: `On-device model saw "${topLabel}" (${topPct}%). Please edit the food name and portion grams to match your dish.`,
+          id: `onnx_${imgIdx}_${top.rawLabel}_${Date.now()}`,
+          foodName: spec.foodName,
+          category: spec.category,
+          estimatedQuantity: spec.defaultQuantity,
+          estimatedGrams: spec.defaultGrams,
+          calories: calc.calories,
+          proteinGrams: calc.proteinGrams,
+          carbsGrams: calc.carbsGrams,
+          fatGrams: calc.fatGrams,
+          fiberGrams: calc.fiberGrams,
+          preparationMethod: spec.preparationMethod,
+          confidence,
+          estimationNotes: `Local FoodNet (${Math.round(top.prob * 100)}% ${top.displayLabel}; next: ${runnerUp?.displayLabel || 'n/a'} ${Math.round((runnerUp?.prob || 0) * 100)}%). Confirm portion grams before saving.`,
         });
       }
     }
 
     return {
       success: true,
-      provider: 'On-Device TensorFlow.js (MobileNet v2 · 100% Local)',
+      provider: `${meta.modelName} (Val Top-1: ${meta.valTop1Accuracy}% · Top-3: ${meta.valTop3Accuracy}%)`,
       items: collectedItems,
       disclaimer:
-        '100% on-device recognition (no data leaves your device). Photo nutrition is an estimate — verify food name and grams before saving.',
+        '100% offline on-device recognition trained on Indian Food & Food-101 datasets. Photo nutrition is an estimate — verify portion grams before saving.',
     };
   } catch (err: any) {
     return {
       success: false,
       items: [],
-      disclaimer: 'On-device photo recognition could not run in this environment.',
-      errorMessage: err?.message || 'Unable to run on-device vision model.',
+      disclaimer: 'On-device ONNX food vision failed to initialize.',
+      errorMessage: err?.message || 'Unable to run local ONNX food classifier.',
     };
   }
 }
