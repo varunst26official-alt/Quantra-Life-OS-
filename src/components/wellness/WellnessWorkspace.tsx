@@ -290,6 +290,8 @@ export const WellnessWorkspace: React.FC = () => {
     resetWater,
     logCalories,
     updateWorkoutPreferences,
+    updateCoachProfile,
+    submitWorkoutFeedback,
     workoutSessions,
     recordWorkoutSession,
     deleteWorkoutSession,
@@ -1271,6 +1273,90 @@ export const WellnessWorkspace: React.FC = () => {
                 );
               })}
             </div>
+
+            {/* Coach Profile: Experience, Days/Week, Session Cap & Safety Screening */}
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-[11px]">
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">Level:</span>
+                {(['beginner', 'intermediate', 'advanced'] as const).map((lvl) => {
+                  const active = (userInputs.coachProfile?.experienceLevel || 'intermediate') === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => updateCoachProfile({ experienceLevel: lvl })}
+                      className={`px-2 py-1 rounded-lg font-bold capitalize cursor-pointer border transition-all ${
+                        active
+                          ? 'bg-[#243047] text-white border-[#243047]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">Days/Wk:</span>
+                {[2, 3, 4, 5, 6, 7].map((d) => {
+                  const active = (userInputs.coachProfile?.daysAvailable ?? 6) === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => updateCoachProfile({ daysAvailable: d })}
+                      className={`w-6 h-6 rounded-lg font-bold cursor-pointer border transition-all ${
+                        active
+                          ? 'bg-[#d45b73] text-white border-[#d45b73]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">Cap:</span>
+                {[20, 30, 45, 60].map((mins) => {
+                  const active = (userInputs.coachProfile?.sessionDurationMin ?? 60) === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => updateCoachProfile({ sessionDurationMin: mins })}
+                      className={`px-2 py-1 rounded-lg font-bold cursor-pointer border transition-all ${
+                        active
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateCoachProfile({
+                    hasPainOrRestriction: !(userInputs.coachProfile?.hasPainOrRestriction ?? false),
+                  })
+                }
+                className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer border transition-all ${
+                  userInputs.coachProfile?.hasPainOrRestriction
+                    ? 'bg-amber-100 text-amber-800 border-amber-300'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {userInputs.coachProfile?.hasPainOrRestriction
+                  ? '⚠ Gentle / Pain-Safe Mode ON'
+                  : 'Safety: Pain-Free'}
+              </button>
+            </div>
           </section>
 
           {/* Today's Prescribed Workout with Direct Logger */}
@@ -1290,12 +1376,29 @@ export const WellnessWorkspace: React.FC = () => {
                 </div>
                 {activePlanRoutine ? (
                   <>
-                    <h3 className="text-base sm:text-lg font-extrabold text-[#243047] mt-1">
-                      {activePlanRoutine.focusTitle}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#243047]">
+                        {activePlanRoutine.focusTitle}
+                      </h3>
+                      {activePlanRoutine.blockPhaseLabel && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          {activePlanRoutine.blockPhaseLabel}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-[#6f7c91] font-medium mt-0.5">
-                      {activePlanRoutine.dayName} · {activePlanRoutine.durationMin} min · {activePlanRoutine.targetIntensity}
+                      {activePlanRoutine.dayName} ·{' '}
+                      {activePlanRoutine.isRestDay
+                        ? 'Full Rest Day'
+                        : `About ${activePlanRoutine.durationMin} min (est.)`}{' '}
+                      · {activePlanRoutine.targetIntensity}
                     </p>
+                    {activePlanRoutine.coachReason && (
+                      <p className="text-[11px] text-slate-600 mt-1 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
+                        <span className="font-bold text-[#243047]">Why this session:</span>{' '}
+                        {activePlanRoutine.coachReason}
+                      </p>
+                    )}
                   </>
                 ) : (
                   <>
@@ -1309,7 +1412,7 @@ export const WellnessWorkspace: React.FC = () => {
                 )}
               </div>
 
-              {activePlanRoutine && (
+              {activePlanRoutine && !activePlanRoutine.isRestDay && activePlanRoutine.exercises.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1366,7 +1469,60 @@ export const WellnessWorkspace: React.FC = () => {
               })}
             </div>
 
-            {activePlanRoutine ? (
+            {/* Post-Session Coach Feedback & Adaptation */}
+            {activePlanRoutine && !activePlanRoutine.isRestDay && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-slate-200/80 text-[11px]">
+                <span className="font-bold text-slate-600">How did this session feel?</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { label: 'Easy', status: 'completed', effort: 'easy', pain: false },
+                      { label: 'About Right', status: 'completed', effort: 'about_right', pain: false },
+                      { label: 'Hard', status: 'completed', effort: 'hard', pain: false },
+                      { label: 'Too Hard', status: 'partial', effort: 'too_hard', pain: false },
+                      { label: 'Pain / Discomfort', status: 'partial', effort: 'too_hard', pain: true },
+                      { label: 'Skipped', status: 'skipped', effort: 'about_right', pain: false },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        submitWorkoutFeedback({
+                          completedStatus: opt.status,
+                          effort: opt.effort,
+                          painFlag: opt.pain,
+                          workoutName: activePlanRoutine.focusTitle,
+                        });
+                        showToast(
+                          opt.pain
+                            ? 'Safety mode enabled: volume reduced. Stop if sharp pain occurs and consult a healthcare professional.'
+                            : opt.status === 'skipped'
+                            ? 'Session rescheduled cleanly—missed workouts are never stacked.'
+                            : `Coach adapted plan based on "${opt.label}" feedback.`
+                        );
+                      }}
+                      className={`px-2 py-1 rounded-lg font-bold border cursor-pointer transition-all ${
+                        opt.pain
+                          ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activePlanRoutine && activePlanRoutine.isRestDay ? (
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                <p className="font-extrabold">Full Rest & Recovery Day</p>
+                <p className="text-[11px] text-emerald-800">
+                  No mandatory workout today. Prioritize sleep, hydration, and light everyday movement so your muscles and nervous system recover.
+                </p>
+              </div>
+            ) : activePlanRoutine ? (
               <div className="space-y-2">
                 {activePlanRoutine.exercises.map((ex, idx) => {
                   const prescribedId = `prescribed_${ex.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;

@@ -409,6 +409,32 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
                   <li key={idx}>{step}</li>
                 ))}
               </ol>
+              {((guide.commonMistakes && guide.commonMistakes.length > 0) ||
+                guide.easierAlternatives?.length ||
+                guide.lowImpactAlternative) && (
+                <details className="pt-1.5 text-[11px] text-slate-600">
+                  <summary className="cursor-pointer font-bold text-[#243047] select-none">
+                    Common mistakes &amp; alternatives
+                  </summary>
+                  <div className="mt-1.5 space-y-1 pl-2 border-l-2 border-amber-300">
+                    {guide.commonMistakes && guide.commonMistakes.length > 0 && (
+                      <div>
+                        <span className="font-bold text-slate-700">Avoid: </span>
+                        {guide.commonMistakes.join(' · ')}
+                      </div>
+                    )}
+                    {guide.lowImpactAlternative && (
+                      <div>
+                        <span className="font-bold text-emerald-700">Low-impact option: </span>
+                        {guide.lowImpactAlternative.replace(/_/g, ' ')}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-slate-500 italic">
+                      Stop immediately if sharp pain, dizziness, or unusual symptoms occur.
+                    </div>
+                  </div>
+                </details>
+              )}
             </div>
           </div>
         );

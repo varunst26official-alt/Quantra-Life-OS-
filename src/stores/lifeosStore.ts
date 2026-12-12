@@ -21,6 +21,7 @@ import {
   AdaptiveLifeBlueprint,
   MealItem,
 } from '@/services/adaptiveLifeEngine';
+import { CoachProfile, WorkoutFeedback } from '@/services/workoutCoachEngine';
 import { detectUserLocation, UserLocationProfile } from '@/services/locationService';
 import { generateLocalizedWeeklyMealPlan, AiGenerationOptions } from '@/services/aiMealGenerator';
 import { api } from '@/services/apiClient';
@@ -64,6 +65,9 @@ interface LifeOSState {
   setIsAiModalOpen: (isOpen: boolean) => void;
   generateAndApplyBlueprint: (customInputs?: Partial<UserAdaptiveInputs>) => void;
   updateWorkoutPreferences: (updates: Pick<UserAdaptiveInputs, 'workoutStyle' | 'homeEquipment'>) => void;
+  updateCoachProfile: (updates: Partial<CoachProfile>) => void;
+  workoutFeedbackHistory: WorkoutFeedback[];
+  submitWorkoutFeedback: (feedback: WorkoutFeedback) => void;
 
   // Tasks & Agenda
   tasks: TaskItem[];
@@ -267,6 +271,58 @@ export const useLifeOSStore = create<LifeOSState>()(
         set({
           userInputs: mergedInputs,
           activeBlueprint: blueprint,
+        });
+        api.lifeos.saveBlueprint(mergedInputs, blueprint).catch(() => {});
+      },
+
+      workoutFeedbackHistory: [],
+
+      updateCoachProfile: (updates) => {
+        const state = get();
+        const mergedInputs: UserAdaptiveInputs = {
+          ...state.userInputs,
+          coachProfile: {
+            ...(state.userInputs.coachProfile || {}),
+            ...updates,
+          },
+        };
+        const blueprint = computeAdaptiveBlueprint(mergedInputs);
+        set({
+          userInputs: mergedInputs,
+          activeBlueprint: blueprint,
+        });
+        api.lifeos.saveBlueprint(mergedInputs, blueprint).catch(() => {});
+      },
+
+      submitWorkoutFeedback: (feedback) => {
+        const state = get();
+        const entry: WorkoutFeedback = {
+          ...feedback,
+          timestamp: feedback.timestamp || new Date().toISOString(),
+        };
+        const currentWeek = state.userInputs.coachProfile?.currentBlockWeek ?? 1;
+        const shouldAdvanceWeek =
+          entry.completedStatus === 'completed' &&
+          !entry.painFlag &&
+          entry.effort !== 'too_hard' &&
+          entry.effort !== 'hard';
+        const nextWeek = shouldAdvanceWeek
+          ? (((currentWeek % 4) + 1) as 1 | 2 | 3 | 4)
+          : currentWeek;
+
+        const mergedInputs: UserAdaptiveInputs = {
+          ...state.userInputs,
+          coachProfile: {
+            ...(state.userInputs.coachProfile || {}),
+            currentBlockWeek: nextWeek,
+          },
+          lastWorkoutFeedback: entry,
+        };
+        const blueprint = computeAdaptiveBlueprint(mergedInputs);
+        set({
+          userInputs: mergedInputs,
+          activeBlueprint: blueprint,
+          workoutFeedbackHistory: [entry, ...state.workoutFeedbackHistory].slice(0, 30),
         });
         api.lifeos.saveBlueprint(mergedInputs, blueprint).catch(() => {});
       },

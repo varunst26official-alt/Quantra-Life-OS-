@@ -4,7 +4,15 @@
  * macronutrient partitioning), and quantitative financial allocation algorithms.
  */
 
-import { getExerciseGuide } from './exerciseGuides';
+import { getExerciseGuide, EquipmentRequirement, ExerciseDifficulty } from './exerciseGuides';
+import {
+  applyCoachConstraintsAndAdaptation,
+  normalizeCoachProfile,
+  validateWorkoutPlan,
+  CoachProfile,
+  WorkoutFeedback,
+  PlanValidationResult,
+} from './workoutCoachEngine';
 
 export type WorkoutStyle =
   | 'HOME_GYM'
@@ -76,9 +84,12 @@ export interface UserAdaptiveInputs {
   monthlyInflowUSD?: number;
   workoutStyle?: WorkoutStyle | '';
   homeEquipment?: HomeEquipmentId[];
+  coachProfile?: Partial<CoachProfile>;
+  lastWorkoutFeedback?: WorkoutFeedback | null;
 }
 
 export interface ExerciseItem {
+  id?: string;
   name: string;
   sets: number;
   reps: string;
@@ -87,6 +98,12 @@ export interface ExerciseItem {
   notes: string;
   description?: string;
   howTo?: string[];
+  commonMistakes?: string[];
+  coachingCues?: string[];
+  easierAlternativeName?: string;
+  lowImpactAlternativeName?: string;
+  equipmentRequired?: EquipmentRequirement[];
+  difficulty?: ExerciseDifficulty;
 }
 
 export interface WorkoutRoutineDay {
@@ -94,6 +111,10 @@ export interface WorkoutRoutineDay {
   focusTitle: string;
   durationMin: number;
   targetIntensity: string;
+  isRestDay?: boolean;
+  isOptionalRecovery?: boolean;
+  coachReason?: string;
+  blockPhaseLabel?: string;
   exercises: ExerciseItem[];
 }
 
@@ -130,6 +151,8 @@ export interface AdaptiveLifeBlueprint {
   workoutSplitName: string;
   recommendedSessionsPerWeek: number;
   routines: WorkoutRoutineDay[];
+  planValidation?: PlanValidationResult;
+  coachProfile?: CoachProfile;
 
   // Nutrition Meal Plan
   dailyMealPlan: MealItem[];
@@ -553,11 +576,42 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
       const guide = getExerciseGuide(ex.name, ex.notes);
       return {
         ...ex,
+        id: ex.id || guide.id,
         description: ex.description || guide.description,
         howTo: ex.howTo && ex.howTo.length > 0 ? ex.howTo : guide.howTo,
       };
     }),
   }));
+
+  // Apply deterministic coach constraints, recovery scheduling, duration estimation & progression/adaptation
+  const effectiveEquipment: EquipmentRequirement[] =
+    workoutStyle === 'BODYWEIGHT_FLOOR'
+      ? ['FLOOR_MAT']
+      : (homeEquipment as EquipmentRequirement[]);
+
+  const resolvedCoachProfile = normalizeCoachProfile({
+    experienceLevel:
+      inputs.coachProfile?.experienceLevel ??
+      (intensityLevel === 'BEGINNER_LIGHT'
+        ? 'beginner'
+        : intensityLevel === 'MAX_BEAST'
+        ? 'advanced'
+        : 'intermediate'),
+    daysAvailable: inputs.coachProfile?.daysAvailable ?? 6,
+    sessionDurationMin: inputs.coachProfile?.sessionDurationMin ?? 60,
+    excludedExercises: inputs.coachProfile?.excludedExercises ?? [],
+    hasPainOrRestriction: inputs.coachProfile?.hasPainOrRestriction ?? false,
+    currentBlockWeek: inputs.coachProfile?.currentBlockWeek ?? 1,
+  });
+
+  routines = applyCoachConstraintsAndAdaptation(routines, {
+    profile: resolvedCoachProfile,
+    availableEquipment: effectiveEquipment,
+    lastFeedback: inputs.lastWorkoutFeedback,
+  });
+
+  recommendedSessionsPerWeek = routines.filter((d) => !d.isRestDay && !d.isOptionalRecovery).length;
+  const planValidation = validateWorkoutPlan(routines, resolvedCoachProfile, effectiveEquipment);
 
   // 8. Dynamic Meal Plan Tailored to Calories, Macros, and Dietary Preference
   const dailyMealPlan: MealItem[] = generateDynamicMealPlan(targetCalories, macros, dietaryPreference);
@@ -615,6 +669,8 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
     workoutSplitName,
     recommendedSessionsPerWeek,
     routines,
+    planValidation,
+    coachProfile: resolvedCoachProfile,
     dailyMealPlan,
     financialAllocation,
     productivityAgenda,
