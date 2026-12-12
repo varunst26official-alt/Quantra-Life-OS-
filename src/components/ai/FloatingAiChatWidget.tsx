@@ -19,12 +19,20 @@ import {
   CheckSquare,
   Square,
   Droplets,
+  Paperclip,
+  Search,
+  MessageSquarePlus,
+  ExternalLink,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency } from '@/utils/formatters';
 import { FormattedMessageContent } from '@/components/ai/FormattedMessageContent';
 import { BorderBeam } from '@/components/ui/BorderBeam';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { ConversationService } from '@/copilot/conversation/ConversationService';
+import { analyzeFoodPhotos, fileToCompressedDataUrl } from '@/services/foodVisionService';
+import { isGooglePayStatement, parseGooglePayStatement } from '@/services/gpayStatementService';
+import { parseBankStatementCsv } from '@/services/bankStatementService';
 
 export const FloatingAiChatWidget: React.FC = () => {
   const {
@@ -41,12 +49,16 @@ export const FloatingAiChatWidget: React.FC = () => {
   } = useFinanceStore();
 
   const { requireAuth } = useAuthStore();
-  const { toggleTaskComplete } = useLifeOSStore();
+  const { toggleTaskComplete, setCurrentSection } = useLifeOSStore();
 
   const [input, setInput] = useState('');
   const [isMinimized, setIsMinimized] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [attachmentStatus, setAttachmentStatus] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const speechRecognitionRef = useRef<any>(null);
 
   // Modal dismiss & back button synchronization hook
@@ -123,6 +135,55 @@ export const FloatingAiChatWidget: React.FC = () => {
       handleSend();
     }
   };
+
+  const handleNewConversation = () => {
+    ConversationService.createConversation(`Chat ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+    clearAiChat();
+    setShowSearch(false);
+    setSearchQuery('');
+  };
+
+  const handleAttachmentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+
+    try {
+      if (file.type.startsWith('image/')) {
+        setAttachmentStatus(`Scanning ${file.name} on-device...`);
+        const dataUrl = await fileToCompressedDataUrl(file);
+        const vision = await analyzeFoodPhotos({ images: [dataUrl] });
+        if (vision.success && vision.items.length > 0) {
+          const top = vision.items[0];
+          sendAiMessage(`Ate ${top.calories} kcal ${top.foodName}`);
+        } else {
+          sendAiMessage(`Scanned food photo (${file.name}): ${vision.errorMessage || 'Could not identify item confidently.'}`);
+        }
+      } else {
+        setAttachmentStatus(`Parsing ${file.name} on-device...`);
+        const text = await file.text();
+        const txns = isGooglePayStatement(text)
+          ? parseGooglePayStatement(text).transactions
+          : parseBankStatementCsv(text);
+        if (txns.length > 0) {
+          const topCats = Array.from(new Set(txns.map((t) => t.category))).slice(0, 4).join(', ');
+          sendAiMessage(
+            `Parsed ${txns.length} transactions from ${file.name} (categories: ${topCats}). Show my finance insights.`
+          );
+        } else {
+          sendAiMessage(`Uploaded ${file.name}, but no transactions were detected.`);
+        }
+      }
+    } catch {
+      setAttachmentStatus('Attachment processing failed.');
+    } finally {
+      setAttachmentStatus(null);
+    }
+  };
+
+  const visibleMessages = searchQuery.trim()
+    ? aiMessages.filter((m) => m.content.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : aiMessages;
 
   const starterPrompts = [
     '🌅 Generate morning brief',
@@ -215,6 +276,20 @@ export const FloatingAiChatWidget: React.FC = () => {
               {/* Window Controls */}
               <div className="flex items-center gap-1 text-slate-400">
                 <button
+                  onClick={() => setShowSearch((s) => !s)}
+                  title="Search messages"
+                  className={`p-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer ${showSearch ? 'bg-slate-100 text-slate-800' : ''}`}
+                >
+                  <Search className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={handleNewConversation}
+                  title="New chat thread"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                </button>
+                <button
                   onClick={clearAiChat}
                   title="Clear conversation"
                   className="p-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
@@ -276,7 +351,7 @@ export const FloatingAiChatWidget: React.FC = () => {
                   )}
 
                   {/* Messages View */}
-                  {aiMessages.map((msg) => {
+                  {visibleMessages.map((msg) => {
                     const isUser = msg.role === 'user';
                     return (
                       <div
@@ -634,9 +709,52 @@ export const FloatingAiChatWidget: React.FC = () => {
                   <div ref={chatEndRef} />
                 </div>
 
-                {/* Input Bar with Voice Recognition Mic */}
-                <div className="p-3 pb-safe-bottom border-t border-[#e8dfcf] bg-white">
+                    {/* Input Bar with Attachment & Voice Recognition Mic */}
+                <div className="p-3 pb-safe-bottom border-t border-[#e8dfcf] bg-white space-y-2">
+                  {showSearch && (
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search conversation messages..."
+                      className="w-full h-8 rounded-lg border border-[#e4d9c7] bg-[#faf8f4] px-2.5 text-[11px] text-slate-800 focus:outline-none focus:border-[#17365d]"
+                    />
+                  )}
+                  {attachmentStatus && (
+                    <div className="text-[11px] font-medium text-[#17365d] px-1">{attachmentStatus}</div>
+                  )}
+                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500 overflow-x-auto pb-0.5">
+                    {(['overview', 'finance', 'wellness', 'productivity'] as const).map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          setCurrentSection(sec);
+                          setIsFloatingChatOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#faf8f4] border border-[#e4d9c7] hover:border-[#9e783e] text-slate-700 font-semibold capitalize shrink-0 cursor-pointer"
+                      >
+                        <span>{sec}</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </button>
+                    ))}
+                  </div>
                   <div className="relative flex items-center gap-1.5">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,.csv,.txt"
+                      onChange={handleAttachmentChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Attach food photo or bank/UPI statement"
+                      className="h-11 w-10 rounded-xl border border-[#e4d9c7] bg-[#faf8f4] hover:bg-[#f4efe4] text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Paperclip className="h-4 w-4" />
+                    </button>
                     <div className="relative flex-1">
                       <input
                         type="text"

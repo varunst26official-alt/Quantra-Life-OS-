@@ -1,0 +1,37 @@
+{
+  "datasetId": "quantra-indian-transactions-v1",
+  "name": "Quantra Combined Indian UPI & Bank Transaction Categorization Corpus",
+  "sources": [
+    {
+      "name": "Karthik-Eswar/indian-transaction-categorization-synthetic",
+      "sourceUrl": "https://huggingface.co/datasets/Karthik-Eswar/indian-transaction-categorization-synthetic",
+      "sampleCount": 970,
+      "license": "VERIFY_ON_HF_CARD",
+      "approvalStatus": "pending-commercial-license-audit"
+    },
+    {
+      "name": "Sumeetgpt/indian-transaction-categorization-synthetic",
+      "sourceUrl": "https://huggingface.co/datasets/Sumeetgpt/indian-transaction-categorization-synthetic",
+      "sampleCount": 970,
+      "license": "VERIFY_ON_HF_CARD",
+      "approvalStatus": "pending-commercial-license-audit"
+    },
+    {
+      "name": "Quantra Synthetic Indian UPI/Bank/SMS Corpus",
+      "sourceUrl": "scripts/datasets/transactions/build_dataset.py",
+      "sampleCount": 4976,
+      "license": "Quantra First-Party Synthetic",
+      "approvalStatus": "approved"
+    }
+  ],
+  "combinedDeduplicatedCount": 5906,
+  "numClasses": 13,
+  "splitStrategy": "stratified-80-20-deduplicated",
+  "metrics": {
+    "heldOutValAccuracy": 99.07,
+    "hfSubsetValAccuracy": 95.63,
+    "augmentedSubsetValAccuracy": 99.7,
+    "realWorldBenchmarkAccuracy": 98.44
+  },
+  "notes": "Raw CSVs stored in scripts/datasets/transactions/ (not bundled in dist/ or APK)."
+}

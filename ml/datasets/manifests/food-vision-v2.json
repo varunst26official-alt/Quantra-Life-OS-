@@ -1,0 +1,23 @@
+{
+  "datasetId": "quantra-food-vision-v2",
+  "name": "Quantra FoodVisionNet v2 (Tamil Nadu + Indian + Global)",
+  "sources": [
+    "rajistics/indian_food_images",
+    "bharat-raghunathan/indian-foods-dataset",
+    "Wikimedia Commons (Tamil Nadu & South Indian dishes)",
+    "ethz/food101"
+  ],
+  "numClasses": 39,
+  "trainSamples": 1858,
+  "valSamples": 582,
+  "license": "MIXED_UPSTREAM_VERIFY_BEFORE_COMMERCIAL_REDISTRIBUTION",
+  "approvalStatus": "pending-commercial-license-audit",
+  "metrics": {
+    "valTop1Accuracy": 82.82,
+    "valTop3Accuracy": 91.07,
+    "southIndianTop1Accuracy": 80.0,
+    "southIndianTop3Accuracy": 90.83
+  },
+  "modelArtifact": "public/models/quantra-food-classifier.onnx",
+  "notes": "Preserved as-is; not re-trained or replaced."
+}

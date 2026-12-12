@@ -1,0 +1,13 @@
+{
+  "datasetId": "quantra-nutrition-ocr-tesseract",
+  "name": "Tesseract.js v7 English Traineddata + Quantra Nutrition Label Parser",
+  "sourceUrl": "https://github.com/tesseract-ocr/tessdata_fast",
+  "license": "Apache-2.0",
+  "commercialUseApproved": true,
+  "redistributionApproved": true,
+  "approvalStatus": "approved",
+  "assetPath": "public/tesseract/eng.traineddata.gz",
+  "metrics": {
+    "parserUnitTestsPassed": "4/4"
+  }
+}
