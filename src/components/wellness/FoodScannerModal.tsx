@@ -18,6 +18,7 @@ import {
   calculateFromPer100g,
   calculateFromServing,
   lookupBarcodeOnline,
+  saveCustomBarcodeProduct,
 } from '@/services/nutritionService';
 import {
   analyzeFoodPhotos,
@@ -460,14 +461,27 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                       type="button"
                       onClick={() => {
                         if (!manualPkgName.trim()) return;
+                        const calories = Math.max(0, manualPkgCal);
+                        const proteinGrams = Math.max(0, manualPkgProt);
+                        const carbsGrams = Math.max(0, manualPkgCarb);
+                        const fatGrams = Math.max(0, manualPkgFat);
+                        saveCustomBarcodeProduct({
+                          found: true,
+                          barcode: barcodeResult.barcode,
+                          productName: manualPkgName.trim(),
+                          brand: barcodeResult.brand,
+                          perServing: { calories, proteinGrams, carbsGrams, fatGrams },
+                          servingSizeLabel: '1 serving',
+                          nutritionSource: 'Saved Local Barcode',
+                        });
                         onSaveMeals([
                           {
                             mealType,
                             name: manualPkgName.trim(),
-                            calories: Math.max(0, manualPkgCal),
-                            proteinGrams: Math.max(0, manualPkgProt),
-                            carbsGrams: Math.max(0, manualPkgCarb),
-                            fatGrams: Math.max(0, manualPkgFat),
+                            calories,
+                            proteinGrams,
+                            carbsGrams,
+                            fatGrams,
                             sourceType: 'BARCODE',
                             nutritionSource: `${barcodeResult.nutritionSource || 'Barcode'} + Package Label`,
                             verificationStatus: 'VERIFIED',
@@ -640,16 +654,28 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                   type="button"
                   onClick={() => {
                     if (!manualPkgName.trim()) return;
+                    const calories = Math.max(0, manualPkgCal);
+                    const proteinGrams = Math.max(0, manualPkgProt);
+                    const carbsGrams = Math.max(0, manualPkgCarb);
+                    const fatGrams = Math.max(0, manualPkgFat);
+                    saveCustomBarcodeProduct({
+                      found: true,
+                      barcode: barcodeResult.barcode,
+                      productName: manualPkgName.trim(),
+                      perServing: { calories, proteinGrams, carbsGrams, fatGrams },
+                      servingSizeLabel: '1 serving',
+                      nutritionSource: 'Saved Local Barcode',
+                    });
                     onSaveMeals([
                       {
                         mealType,
                         name: manualPkgName.trim(),
-                        calories: Math.max(0, manualPkgCal),
-                        proteinGrams: Math.max(0, manualPkgProt),
-                        carbsGrams: Math.max(0, manualPkgCarb),
-                        fatGrams: Math.max(0, manualPkgFat),
-                        sourceType: 'MANUAL',
-                        nutritionSource: 'Package Label (User Entered)',
+                        calories,
+                        proteinGrams,
+                        carbsGrams,
+                        fatGrams,
+                        sourceType: 'BARCODE',
+                        nutritionSource: 'Package Label (Saved to Barcode Cache)',
                         verificationStatus: 'VERIFIED',
                         barcode: barcodeResult.barcode,
                       },

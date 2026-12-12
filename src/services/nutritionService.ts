@@ -490,6 +490,11 @@ function writeCachedBarcode(barcode: string, result: BarcodeProductResult): void
   }
 }
 
+export function saveCustomBarcodeProduct(product: BarcodeProductResult): void {
+  if (!product.barcode || !product.productName) return;
+  writeCachedBarcode(product.barcode.trim(), { ...product, found: true });
+}
+
 export async function lookupBarcodeOnline(barcode: string): Promise<BarcodeProductResult> {
   const cleaned = barcode.trim();
   if (!validateBarcodeFormat(cleaned)) {
@@ -507,6 +512,10 @@ export async function lookupBarcodeOnline(barcode: string): Promise<BarcodeProdu
   // If user typed 12 digits starting with 90... (dropped leading '8' from Indian 890... EAN-13)
   if (/^90\d{10}$/.test(cleaned)) {
     candidatesToTry.push(`8${cleaned}`);
+  }
+  // If 14-digit GTIN has leading 0 before 890...
+  if (/^0890\d{10}$/.test(cleaned)) {
+    candidatesToTry.push(cleaned.slice(1));
   }
 
   // Step 1-3: Open Food Facts (World & India) + Open Products Facts (100% open-source, keyless)
