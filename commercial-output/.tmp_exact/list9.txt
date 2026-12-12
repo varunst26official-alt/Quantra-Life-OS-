@@ -1,0 +1,7 @@
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s0_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s1_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s2_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s3_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s4_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s5_9.mp4'
+file 'c:/Users/Admin/Downloads/quantra-standalone/commercial-output/.tmp_exact/s6_9.mp4'

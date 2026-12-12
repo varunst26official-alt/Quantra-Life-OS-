@@ -11,6 +11,7 @@ import {
   Loader2,
   Sparkles,
   Trash2,
+  FileText,
 } from 'lucide-react';
 import { MealType } from '@/types/lifeos';
 import {
@@ -25,10 +26,14 @@ import {
   fileToCompressedDataUrl,
   RecognizedFoodItem,
 } from '@/services/foodVisionService';
+import {
+  analyzeNutritionLabelImage,
+  NutritionLabelAnalysis,
+} from '@/services/nutritionLabelParser';
 
 interface FoodScannerModalProps {
   isOpen: boolean;
-  initialMode: 'PHOTO' | 'BARCODE';
+  initialMode: 'PHOTO' | 'BARCODE' | 'LABEL';
   defaultMealType: MealType;
   onClose: () => void;
   onSaveMeals: (
@@ -59,7 +64,7 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   onClose,
   onSaveMeals,
 }) => {
-  const [mode, setMode] = useState<'PHOTO' | 'BARCODE'>(initialMode);
+  const [mode, setMode] = useState<'PHOTO' | 'BARCODE' | 'LABEL'>(initialMode);
   const [mealType, setMealType] = useState<MealType>(defaultMealType);
 
   // Barcode state
@@ -85,6 +90,24 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   const [isAnalyzingPhoto, setIsAnalyzingPhoto] = useState(false);
   const [visionError, setVisionError] = useState<string | null>(null);
   const [recognizedItems, setRecognizedItems] = useState<RecognizedFoodItem[]>([]);
+
+  // Nutrition Label OCR state
+  const [labelPreview, setLabelPreview] = useState<string | null>(null);
+  const [isAnalyzingLabel, setIsAnalyzingLabel] = useState(false);
+  const [labelProgress, setLabelProgress] = useState<string>('');
+  const [labelError, setLabelError] = useState<string | null>(null);
+  const [labelAnalysis, setLabelAnalysis] = useState<NutritionLabelAnalysis | null>(null);
+  const [labelProductName, setLabelProductName] = useState('');
+  const [labelBarcode, setLabelBarcode] = useState('');
+  const [labelServingSizeG, setLabelServingSizeG] = useState<number>(25);
+  const [labelServingsConsumed, setLabelServingsConsumed] = useState<number>(1);
+  const [labelPer100g, setLabelPer100g] = useState({
+    calories: 0,
+    proteinGrams: 0,
+    carbsGrams: 0,
+    fatGrams: 0,
+    fiberGrams: 0,
+  });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -305,6 +328,19 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
             >
               <ScanBarcode className="w-3.5 h-3.5" />
               <span>Scan Barcode</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                setMode('LABEL');
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                mode === 'LABEL' ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Nutrition Label</span>
             </button>
           </div>
           <button
@@ -850,6 +886,324 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Confirm &amp; Save {recognizedItems.length} Item(s) to {mealType}</span>
                 </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'LABEL' && (
+          <div className="space-y-4">
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-900">
+              <strong>100% On-Device Nutrition Label Analyzer:</strong> Upload or photograph the{' '}
+              <em>Nutritional Information</em> table on any packet. Quantra extracts Per 100g &amp;
+              Per Serving macros locally and calculates your exact serving calories.
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload / Capture Nutrition Label</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setLabelError(null);
+                    setLabelAnalysis(null);
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setLabelPreview(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+
+            {labelPreview && (
+              <div className="flex items-start gap-3">
+                <img
+                  src={labelPreview}
+                  alt="Nutrition label preview"
+                  className="w-28 h-36 rounded-xl object-cover border border-slate-200 shrink-0"
+                />
+                <div className="flex-1 space-y-2">
+                  <p className="text-[11px] text-slate-600">
+                    Tip: For curved or glossy packets, frame closely around the{' '}
+                    <strong>Nutritional Information</strong> table for cleanest OCR.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isAnalyzingLabel}
+                    onClick={async () => {
+                      if (!labelPreview) return;
+                      setIsAnalyzingLabel(true);
+                      setLabelError(null);
+                      try {
+                        const result = await analyzeNutritionLabelImage(labelPreview, (status) =>
+                          setLabelProgress(status)
+                        );
+                        setLabelAnalysis(result);
+                        setLabelProductName(result.productName || 'Packaged Food');
+                        setLabelServingSizeG(result.servingSizeGrams || 25);
+                        setLabelServingsConsumed(1);
+                        setLabelPer100g({
+                          calories: result.per100g.calories || 0,
+                          proteinGrams: result.per100g.proteinGrams || 0,
+                          carbsGrams: result.per100g.carbsGrams || 0,
+                          fatGrams: result.per100g.fatGrams || 0,
+                          fiberGrams: result.per100g.fiberGrams || 0,
+                        });
+                      } catch (err) {
+                        setLabelError(
+                          err instanceof Error ? err.message : 'Failed to analyze nutrition label'
+                        );
+                      } finally {
+                        setIsAnalyzingLabel(false);
+                        setLabelProgress('');
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-[#17365d] hover:bg-[#1f477a] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {isAnalyzingLabel ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>{labelProgress || 'Analyzing Label...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4" />
+                        <span>Analyze Nutrition Label</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {labelError && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{labelError}</span>
+              </div>
+            )}
+
+            {labelAnalysis && (
+              <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/35 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-extrabold text-[#243047]">
+                    Extracted Label Values (Verify &amp; Edit)
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      labelAnalysis.confidence === 'HIGH'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : labelAnalysis.confidence === 'MEDIUM'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    Confidence: {labelAnalysis.confidence}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">Product Name</label>
+                    <input
+                      type="text"
+                      value={labelProductName}
+                      onChange={(e) => setLabelProductName(e.target.value)}
+                      placeholder="e.g., A2B Special Mixture"
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">
+                      Barcode (optional, caches for future scans)
+                    </label>
+                    <input
+                      type="text"
+                      value={labelBarcode}
+                      onChange={(e) => setLabelBarcode(e.target.value)}
+                      placeholder="e.g., 8907003503588"
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Per 100g Values
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">Calories / 100g</label>
+                    <input
+                      type="number"
+                      value={labelPer100g.calories}
+                      onChange={(e) =>
+                        setLabelPer100g((p) => ({ ...p, calories: Math.max(0, Number(e.target.value)) }))
+                      }
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">Protein / 100g (g)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={labelPer100g.proteinGrams}
+                      onChange={(e) =>
+                        setLabelPer100g((p) => ({
+                          ...p,
+                          proteinGrams: Math.max(0, Number(e.target.value)),
+                        }))
+                      }
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">Carbs / 100g (g)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={labelPer100g.carbsGrams}
+                      onChange={(e) =>
+                        setLabelPer100g((p) => ({
+                          ...p,
+                          carbsGrams: Math.max(0, Number(e.target.value)),
+                        }))
+                      }
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">Fat / 100g (g)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={labelPer100g.fatGrams}
+                      onChange={(e) =>
+                        setLabelPer100g((p) => ({
+                          ...p,
+                          fatGrams: Math.max(0, Number(e.target.value)),
+                        }))
+                      }
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">
+                      Serving Size (grams)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={labelServingSizeG}
+                      onChange={(e) => setLabelServingSizeG(Math.max(1, Number(e.target.value)))}
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500">
+                      Servings Consumed
+                    </label>
+                    <input
+                      type="number"
+                      min={0.25}
+                      step={0.25}
+                      value={labelServingsConsumed}
+                      onChange={(e) =>
+                        setLabelServingsConsumed(Math.max(0.25, Number(e.target.value)))
+                      }
+                      className="w-full mt-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold"
+                    />
+                  </div>
+                </div>
+
+                {(() => {
+                  const perServingCalc = calculateFromPer100g(labelPer100g, labelServingSizeG);
+                  const totalConsumedCalc = calculateFromServing(
+                    perServingCalc,
+                    labelServingsConsumed
+                  );
+                  return (
+                    <>
+                      <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span>Per 1 Serving ({labelServingSizeG}g):</span>
+                          <span className="font-bold text-[#243047]">
+                            {perServingCalc.calories} kcal · P {perServingCalc.proteinGrams}g · C{' '}
+                            {perServingCalc.carbsGrams}g · F {perServingCalc.fatGrams}g
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs font-extrabold text-emerald-800 pt-1 border-t border-slate-100">
+                          <span>
+                            Total for {labelServingsConsumed} serving(s) (
+                            {Math.round(labelServingSizeG * labelServingsConsumed)}g):
+                          </span>
+                          <span>
+                            {totalConsumedCalc.calories} kcal · P {totalConsumedCalc.proteinGrams}g ·
+                            C {totalConsumedCalc.carbsGrams}g · F {totalConsumedCalc.fatGrams}g
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleanBarcode = labelBarcode.replace(/[^\d]/g, '');
+                          if (cleanBarcode.length >= 8) {
+                            saveCustomBarcodeProduct({
+                              found: true,
+                              barcode: cleanBarcode,
+                              productName: labelProductName.trim() || 'Packaged Food',
+                              servingSizeLabel: `${labelServingSizeG}g`,
+                              servingSizeGrams: labelServingSizeG,
+                              per100g: labelPer100g,
+                              perServing: perServingCalc,
+                              nutritionSource: 'Nutrition Label OCR (User Verified)',
+                              incompleteNutrition: false,
+                            });
+                          }
+                          onSaveMeals([
+                            {
+                              mealType,
+                              name: labelProductName.trim() || 'Packaged Food',
+                              calories: totalConsumedCalc.calories,
+                              proteinGrams: totalConsumedCalc.proteinGrams,
+                              carbsGrams: totalConsumedCalc.carbsGrams,
+                              fatGrams: totalConsumedCalc.fatGrams,
+                              fiberGrams: totalConsumedCalc.fiberGrams,
+                              quantity: labelServingsConsumed,
+                              unit: 'serving',
+                              portionDescription: `${labelServingsConsumed} serving(s) × ${labelServingSizeG}g`,
+                              sourceType: cleanBarcode.length >= 8 ? 'BARCODE' : 'MANUAL',
+                              nutritionSource: 'Nutrition Label OCR (On-Device)',
+                              verificationStatus: 'VERIFIED',
+                              barcode: cleanBarcode.length >= 8 ? cleanBarcode : undefined,
+                            },
+                          ]);
+                          onClose();
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>
+                          Confirm &amp; Save ({totalConsumedCalc.calories} kcal) to {mealType}
+                        </span>
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             )}
           </div>

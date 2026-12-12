@@ -38,6 +38,7 @@ import {
   ScanBarcode,
   Search,
   Copy,
+  FileText,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ExerciseDefinition, MealType } from '@/types/lifeos';
@@ -313,7 +314,7 @@ export const WellnessWorkspace: React.FC = () => {
   } = useLifeOSStore();
 
   const [scannerModalOpen, setScannerModalOpen] = useState(false);
-  const [scannerMode, setScannerMode] = useState<'PHOTO' | 'BARCODE'>('PHOTO');
+  const [scannerMode, setScannerMode] = useState<'PHOTO' | 'BARCODE' | 'LABEL'>('PHOTO');
   const [foodSearchQuery, setFoodSearchQuery] = useState('');
   const [selectedVerifiedFood, setSelectedVerifiedFood] = useState<VerifiedFoodItem | null>(null);
   const [selectedFoodGrams, setSelectedFoodGrams] = useState<number>(100);
@@ -2256,6 +2257,18 @@ export const WellnessWorkspace: React.FC = () => {
                 >
                   <ScanBarcode className="w-3.5 h-3.5" />
                   <span>Scan Barcode</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="scan-label-btn"
+                  onClick={() => {
+                    setScannerMode('LABEL');
+                    setScannerModalOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Scan Label</span>
                 </button>
               </div>
             </div>
