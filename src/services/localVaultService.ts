@@ -10,6 +10,8 @@ export interface QuantraVaultPayload {
   folderName?: string;
   financeState: Record<string, any>;
   lifeosState: Record<string, any>;
+  intelligenceState?: Record<string, any>;
+  copilotState?: Record<string, any>;
 }
 
 export interface LocalVaultSummary {

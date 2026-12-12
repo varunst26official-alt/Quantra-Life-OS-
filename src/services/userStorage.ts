@@ -27,6 +27,11 @@ import {
   INITIAL_AI_MESSAGES,
 } from '@/data/mockData';
 import { computeAdaptiveBlueprint, UserAdaptiveInputs } from '@/services/adaptiveLifeEngine';
+import { IntelligenceRepository } from '@/intelligence/storage/IntelligenceRepository';
+import { ConversationService } from '@/copilot/conversation/ConversationService';
+import { ActionAuditService } from '@/copilot/safety/ActionAuditService';
+import { ConfirmationManager } from '@/copilot/safety/ConfirmationManager';
+import { IdempotencyManager } from '@/copilot/safety/IdempotencyManager';
 
 export function getUserStorageKey(user: { id?: string; email?: string } | null): string {
   if (!user || (!user.id && !user.email)) return 'lifeos_guest';
@@ -98,6 +103,13 @@ export function buildCurrentVaultPayload(user: UserProfile | null): QuantraVault
       activeBlueprint: lifeState.activeBlueprint,
       userLocation: lifeState.userLocation,
       weeklyMealPlan: lifeState.weeklyMealPlan,
+    },
+    intelligenceState: IntelligenceRepository.exportSnapshot(),
+    copilotState: {
+      conversations: ConversationService.exportState(),
+      audit: ActionAuditService.exportState(),
+      confirmations: ConfirmationManager.exportState(),
+      idempotency: IdempotencyManager.exportState(),
     },
   };
 }
@@ -179,6 +191,15 @@ export async function hydrateStoresFromVault(
     }
     if (payload.lifeosState && typeof payload.lifeosState === 'object') {
       useLifeOSStore.setState(sanitizeLifeOSState({ ...payload.lifeosState }));
+    }
+    if (payload.intelligenceState && typeof payload.intelligenceState === 'object') {
+      IntelligenceRepository.hydrateSnapshot(payload.intelligenceState as any);
+    }
+    if (payload.copilotState && typeof payload.copilotState === 'object') {
+      ConversationService.hydrateState((payload.copilotState as any).conversations);
+      ActionAuditService.hydrateState((payload.copilotState as any).audit);
+      ConfirmationManager.hydrateState((payload.copilotState as any).confirmations);
+      IdempotencyManager.hydrateState((payload.copilotState as any).idempotency);
     }
     useMasteryStore.getState().syncWithActualUserData();
     await writeLocalDeviceVault(userKey, payload);
@@ -702,6 +723,11 @@ export function clearActiveUserStores(): void {
     useFinanceStore.getState().resetToFreshPortfolio('');
     useLifeOSStore.getState().resetToFreshState();
     useMasteryStore.getState().resetToFreshState();
+    IntelligenceRepository.clearAll();
+    ConversationService.clear();
+    ActionAuditService.clear();
+    ConfirmationManager.clear();
+    IdempotencyManager.clear();
   } finally {
     isClearing = false;
   }

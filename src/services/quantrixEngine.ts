@@ -6,6 +6,9 @@ import { parseTradeIntent } from './aiTradeParser';
 import { parseSystemActionIntent } from './aiActionParser';
 import { summarizeDailyNutrition, VERIFIED_FOOD_DATABASE } from './nutritionService';
 import { TradeActionPayload, QuantrixActionPayload } from '@/types/finance';
+import { runCrossModuleIntelligence } from '@/intelligence/core/IntelligenceCoordinator';
+import { ConversationService } from '@/copilot/conversation/ConversationService';
+export { handleCopilotTurn } from '@/copilot/core/CopilotCoordinator';
 
 export interface QuantrixResponse {
   content: string;
@@ -610,6 +613,58 @@ export function processQuantrixQuery(prompt: string): QuantrixResponse {
       suggestedPrompts: [
         'Show my net worth',
         'Am I on track for FIRE?',
+        'What tasks are due today?',
+      ],
+    };
+  }
+
+  // =========================================================================
+  // 10.5 ADAPTIVE INTELLIGENCE, LEARNING & LIFE ADMIN INSIGHTS
+  // =========================================================================
+  if (
+    lower.includes('insight') ||
+    lower.includes('recommend') ||
+    lower.includes('adaptive') ||
+    lower.includes('recurring') ||
+    lower.includes('anomal') ||
+    lower.includes('learning') ||
+    lower.includes('course') ||
+    lower.includes('document') ||
+    lower.includes('expir') ||
+    lower.includes('checklist') ||
+    lower.includes('life admin')
+  ) {
+    const intel = runCrossModuleIntelligence(finance, lifeos);
+    const activeConv = ConversationService.getActiveConversation();
+    ConversationService.appendMessage(activeConv.id, { role: 'user', content: text });
+
+    const recLines = intel.activeRecommendations.length
+      ? intel.activeRecommendations
+          .slice(0, 4)
+          .map((r) => `- **[${r.domain.toUpperCase()}] ${r.title}** — ${r.reason}`)
+          .join('\n')
+      : '- All modules look balanced. Keep logging activity to refine your personal baselines.';
+
+    const reply =
+      `🧠 **Quantrix Adaptive Intelligence Report**\n\n` +
+      `- **Finance Health:** ${intel.finance.healthScore}/100 | Savings Rate: ${intel.finance.savingsRatePct.toFixed(1)}% | Recurring Merchants: ${intel.finance.recurringMerchants.length}\n` +
+      `- **Fitness:** ${intel.fitness.totalSessions} session(s) | Status: ${intel.fitness.progressionStatus}\n` +
+      `- **Nutrition:** ${intel.nutrition.todayCalories}/${intel.nutrition.targetCalories} kcal (${intel.nutrition.calorieAdherencePct}%)\n` +
+      `- **Learning:** ${intel.learning.totalItems} item(s) | Avg Progress: ${intel.learning.avgProgressPct}%\n` +
+      `- **Life Admin:** ${intel.lifeadmin.pendingChecklists} checklist(s) pending, ${intel.lifeadmin.expiringDocuments} document(s) expiring soon\n\n` +
+      `**Active Recommendations:**\n${recLines}`;
+
+    ConversationService.appendMessage(activeConv.id, {
+      role: 'assistant',
+      content: reply,
+      capabilityId: 'overview.get_briefing',
+    });
+
+    return {
+      content: reply,
+      suggestedPrompts: [
+        'Generate morning brief',
+        'What is my current net worth?',
         'What tasks are due today?',
       ],
     };
