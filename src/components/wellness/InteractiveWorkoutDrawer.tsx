@@ -14,6 +14,7 @@ import {
 import { BottomSheetDrawer } from '@/components/ui/BottomSheetDrawer';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { ExerciseItem } from '@/services/adaptiveLifeEngine';
+import { getExerciseGuide } from '@/services/exerciseGuides';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 
 export interface DrawerSetEntry {
@@ -371,32 +372,53 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
       maxWidth="max-w-xl"
     >
       {/* Exercise Visual & Form Cues */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e0d1]">
-        <ExerciseDemoVisual
-          exerciseName={exercise.name}
-          size="lg"
-          cues={exercise.notes ? [exercise.notes] : undefined}
-        />
-        <div className="space-y-1.5 text-center sm:text-left min-w-0">
-          <div className="text-xs font-extrabold text-[#243047]">
-            Prescribed: {exercise.sets} × {exercise.reps}
-          </div>
-          {exercise.restSec > 0 && (
-            <div className="text-[11px] font-semibold text-[#6f7c91]">
-              Recommended rest: {exercise.restSec}s · {exercise.rpe}
+      {(() => {
+        const guide =
+          exercise.description && exercise.howTo && exercise.howTo.length > 0
+            ? { description: exercise.description, howTo: exercise.howTo }
+            : getExerciseGuide(exercise.name, exercise.notes);
+        return (
+          <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e0d1] space-y-3">
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <ExerciseDemoVisual
+                exerciseName={exercise.name}
+                size="lg"
+                cues={exercise.notes ? [exercise.notes] : undefined}
+              />
+              <div className="space-y-1.5 text-center sm:text-left min-w-0">
+                <div className="text-xs font-extrabold text-[#243047]">
+                  Prescribed: {exercise.sets} × {exercise.reps}
+                </div>
+                {exercise.restSec > 0 && (
+                  <div className="text-[11px] font-semibold text-[#6f7c91]">
+                    Recommended rest: {exercise.restSec}s · {exercise.rpe}
+                  </div>
+                )}
+                <p className="text-xs text-slate-700 leading-relaxed">{guide.description}</p>
+                {exercise.notes && (
+                  <p className="text-[11px] text-slate-500 italic">{exercise.notes}</p>
+                )}
+              </div>
             </div>
-          )}
-          {exercise.notes && (
-            <p className="text-xs text-slate-600 leading-relaxed">{exercise.notes}</p>
-          )}
-        </div>
-      </div>
+            <div className="pt-2 border-t border-[#e8e0d1]/70 space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#243047]">
+                How to do it
+              </div>
+              <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700 leading-relaxed">
+                {guide.howTo.map((step, idx) => (
+                  <li key={idx}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* BRANCH 1: CARDIO TIMER */}
       {isCardio ? (
         <div
           data-testid="cardio-timer-panel"
-          className="p-5 rounded-2xl bg-gradient-to-br from-[#17365d] to-[#244a7a] text-white space-y-4 shadow-sm"
+          className="p-5 rounded-2xl bg-[#17365d] bg-gradient-to-br from-[#17365d] to-[#244a7a] text-white space-y-4 shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-sky-200 flex items-center gap-1.5">

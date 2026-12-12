@@ -4,6 +4,8 @@
  * macronutrient partitioning), and quantitative financial allocation algorithms.
  */
 
+import { getExerciseGuide } from './exerciseGuides';
+
 export type WorkoutStyle =
   | 'HOME_GYM'
   | 'COMMERCIAL_GYM'
@@ -83,6 +85,8 @@ export interface ExerciseItem {
   restSec: number;
   rpe: string;
   notes: string;
+  description?: string;
+  howTo?: string[];
 }
 
 export interface WorkoutRoutineDay {
@@ -270,27 +274,27 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
   if (workoutStyle === 'HOME_GYM') {
     const homePlan = buildHomeGymWeeklyPlan(homeEquipment, fitnessGoal, intensityLevel);
     workoutSplitName = homePlan.splitName;
-    recommendedSessionsPerWeek = 6;
+    recommendedSessionsPerWeek = 7;
     routines = homePlan.routines;
   } else if (workoutStyle === 'BODYWEIGHT_FLOOR') {
-    const floorPlan = buildBodyweightFloorPlan(intensityLevel);
+    const floorPlan = buildBodyweightFloorPlan(fitnessGoal, intensityLevel);
     workoutSplitName = floorPlan.splitName;
-    recommendedSessionsPerWeek = 5;
+    recommendedSessionsPerWeek = 7;
     routines = floorPlan.routines;
   } else if (workoutStyle === 'CARDIO_CONDITIONING') {
-    const cardioPlan = buildCardioConditioningPlan(homeEquipment, intensityLevel);
+    const cardioPlan = buildCardioConditioningPlan(homeEquipment, fitnessGoal, intensityLevel);
     workoutSplitName = cardioPlan.splitName;
-    recommendedSessionsPerWeek = 5;
+    recommendedSessionsPerWeek = 7;
     routines = cardioPlan.routines;
   } else if (bmi >= 25 || fitnessGoal === 'FAT_LOSS') {
-    // Low-joint-stress, high-calorie expenditure, core-stabilizing circuit
-    workoutSplitName = 'Joint-Friendly Low-Impact Fat Loss & Resistance Split';
-    recommendedSessionsPerWeek = 4;
+    // Low-joint-stress, high-calorie expenditure 7-day split
+    workoutSplitName = '7-Day Joint-Friendly Fat Loss & Resistance Split';
+    recommendedSessionsPerWeek = 7;
     routines = [
       {
-        dayName: 'Day 1 (Monday)',
+        dayName: 'Monday — Full-Body Compound & Stability',
         focusTitle: 'Full-Body Compound Movement & Joint Stability',
-        durationMin: intensityLevel === 'BEGINNER_LIGHT' ? 30 : 45,
+        durationMin: intensityLevel === 'BEGINNER_LIGHT' ? 35 : 45,
         targetIntensity: 'RPE 7 (Moderate Controlled)',
         exercises: [
           { name: 'Goblet Squats (Dumbbell or Kettlebell)', sets: 3, reps: '12-15 reps', restSec: 60, rpe: 'RPE 7', notes: 'Keep chest upright, engage core' },
@@ -301,7 +305,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 2 (Wednesday)',
+        dayName: 'Tuesday — Zone-2 Cardio & Hip Flush',
         focusTitle: 'Zone-2 Steady-State Cardio & Aerobic Base',
         durationMin: 35,
         targetIntensity: 'Heart Rate Zone 2 (Conversational Pace)',
@@ -311,7 +315,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 3 (Friday)',
+        dayName: 'Wednesday — Upper Body Tone & Core Density',
         focusTitle: 'Upper Body Tone & Core Density',
         durationMin: 40,
         targetIntensity: 'RPE 7-8',
@@ -324,10 +328,20 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 4 (Saturday)',
+        dayName: 'Thursday — Active Recovery & Posture Mobility',
+        focusTitle: 'Low-Impact Blood Flow & Thoracic Mobility',
+        durationMin: 25,
+        targetIntensity: 'Zone 1–2 (RPE 4.5–5)',
+        exercises: [
+          { name: 'Stationary Recumbent Bike Easy Spin', sets: 1, reps: '15 mins light', restSec: 0, rpe: 'RPE 4.5', notes: 'Easy cadence to aid recovery between strength days' },
+          { name: 'Thoracic & Hip Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Cat-cow, hip openers, and nasal breathing' },
+        ],
+      },
+      {
+        dayName: 'Friday — Lower Body Sculpt & Calorie Ignition',
         focusTitle: 'Lower Body Sculpt & Calorie Ignition',
-        durationMin: 35,
-        targetIntensity: 'RPE 7',
+        durationMin: 40,
+        targetIntensity: 'RPE 7.5',
         exercises: [
           { name: 'Leg Press (Moderate Stance)', sets: 3, reps: '12-15 reps', restSec: 75, rpe: 'RPE 7', notes: 'Safe back support, 90° knee bend' },
           { name: 'Glute Bridges / Hip Thrusts', sets: 3, reps: '15 reps', restSec: 60, rpe: 'RPE 8', notes: '2 second squeeze at peak extension' },
@@ -335,14 +349,35 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
           { name: 'Farmer Walk Carries', sets: 3, reps: '40 meters', restSec: 60, rpe: 'RPE 8', notes: 'Grip strength and postural endurance' },
         ],
       },
+      {
+        dayName: 'Saturday — Metabolic Conditioning & Posture',
+        focusTitle: 'HIIT / Sled Burn + Rear Delt & Core',
+        durationMin: 35,
+        targetIntensity: 'RPE 8 (Metabolic Finish)',
+        exercises: [
+          { name: 'Rowing Machine or Air-Bike Intervals', sets: 6, reps: '30s hard / 60s easy', restSec: 60, rpe: 'RPE 8.5', notes: 'Joint-friendly high calorie output' },
+          { name: 'Face Pulls with External Rotation', sets: 3, reps: '15 reps', restSec: 45, rpe: 'RPE 7', notes: 'Postural shoulder health' },
+          { name: 'Core Plank & Isometric Hold', sets: 3, reps: '40 sec', restSec: 45, rpe: 'RPE 7.5', notes: 'Braced midline endurance' },
+        ],
+      },
+      {
+        dayName: 'Sunday — Restorative Walk & Mobility',
+        focusTitle: 'Parasympathetic Recovery & Joint Reset',
+        durationMin: 25,
+        targetIntensity: 'Zone 1 (RPE 4)',
+        exercises: [
+          { name: 'Brisk Walking / Light Treadmill Flush', sets: 1, reps: '15 mins easy', restSec: 0, rpe: 'RPE 4', notes: 'Gentle step accumulation and recovery' },
+          { name: 'Floor Thoracic, Hip Flexor & Hamstring Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Deep breathing and full-body stretch' },
+        ],
+      },
     ];
   } else if (fitnessGoal === 'MUSCLE_HYPERTROPHY' || bmi < 18.5) {
-    // Push / Pull / Legs Hypertrophy Split for maximum muscle protein synthesis
-    workoutSplitName = 'Push / Pull / Legs (PPL) Progressive Overload Hypertrophy';
-    recommendedSessionsPerWeek = 4;
+    // 7-Day Push / Pull / Legs + Upper/Lower + Active Recovery Hypertrophy Split
+    workoutSplitName = '7-Day Push / Pull / Legs + Upper/Lower Hypertrophy Split';
+    recommendedSessionsPerWeek = 7;
     routines = [
       {
-        dayName: 'Day 1 (Push - Chest, Shoulders, Triceps)',
+        dayName: 'Monday — Push (Chest, Shoulders, Triceps)',
         focusTitle: 'Horizontal Pressing & Anterior Deltoid Volume',
         durationMin: 50,
         targetIntensity: 'RPE 8-9 (1-2 Reps in Reserve)',
@@ -355,7 +390,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 2 (Pull - Back, Rear Delts, Biceps)',
+        dayName: 'Tuesday — Pull (Back, Rear Delts, Biceps)',
         focusTitle: 'Vertical/Horizontal Pulling & Posterior Thickness',
         durationMin: 50,
         targetIntensity: 'RPE 8-9',
@@ -368,7 +403,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 3 (Legs & Hamstrings)',
+        dayName: 'Wednesday — Legs (Quads, Glutes & Hamstrings)',
         focusTitle: 'Quad Sweep, Glute Drive & Hamstring Power',
         durationMin: 55,
         targetIntensity: 'RPE 8.5',
@@ -381,26 +416,59 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 4 (Upper Hypertrophy Detailing)',
+        dayName: 'Thursday — Zone-2 Flush, Core & Mobility',
+        focusTitle: 'Active Recovery & Core Stability',
+        durationMin: 30,
+        targetIntensity: 'Zone 2 (RPE 5)',
+        exercises: [
+          { name: 'Stationary Recumbent Bike or Incline Walk', sets: 1, reps: '20 mins light', restSec: 0, rpe: 'RPE 5', notes: 'Promotes blood flow without systemic fatigue' },
+          { name: 'Hanging Leg / Knee Raises', sets: 3, reps: '15 reps', restSec: 45, rpe: 'RPE 8', notes: 'Decompresses spine and strengthens abs' },
+          { name: 'Thoracic & Hip Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Restores shoulder and hip range of motion' },
+        ],
+      },
+      {
+        dayName: 'Friday — Upper Hypertrophy Detailing',
         focusTitle: 'Chest Flys, Deltoid Capping & Arm Specialization',
         durationMin: 45,
         targetIntensity: 'RPE 8',
         exercises: [
           { name: 'Incline Dumbbell Hex Press', sets: 3, reps: '10-12 reps', restSec: 60, rpe: 'RPE 8', notes: 'Continuous pectoral tension' },
           { name: 'Cable Chest Flys', sets: 3, reps: '15 reps', restSec: 60, rpe: 'RPE 9', notes: 'Deep stretch across pectorals' },
+          { name: 'Cable Lateral Raises', sets: 3, reps: '15 reps', restSec: 45, rpe: 'RPE 8.5', notes: 'Side delt cap volume' },
           { name: 'Dumbbell Hammer Curls', sets: 3, reps: '12 reps', restSec: 60, rpe: 'RPE 8.5', notes: 'Builds brachialis for arm thickness' },
           { name: 'EZ-Bar Skull Crushers', sets: 3, reps: '10-12 reps', restSec: 60, rpe: 'RPE 8.5', notes: 'Long head of triceps' },
-          { name: 'Hanging Leg / Knee Raises', sets: 3, reps: '15 reps', restSec: 45, rpe: 'RPE 8', notes: 'Decompresses spine and strengthens abs' },
+        ],
+      },
+      {
+        dayName: 'Saturday — Lower Posterior & Calves Focus',
+        focusTitle: 'Hamstrings, Glutes & Unilateral Stability',
+        durationMin: 45,
+        targetIntensity: 'RPE 8',
+        exercises: [
+          { name: 'Leg Press (Moderate Stance)', sets: 3, reps: '12 reps', restSec: 75, rpe: 'RPE 8', notes: 'Controlled quad & glute drive' },
+          { name: 'Seated Hamstring Leg Curls', sets: 3, reps: '12-15 reps', restSec: 60, rpe: 'RPE 8.5', notes: '3s eccentric stretch' },
+          { name: 'Glute Bridges / Hip Thrusts', sets: 3, reps: '12-15 reps', restSec: 60, rpe: 'RPE 8', notes: '2s pause at peak contraction' },
+          { name: 'Standing Calf Raises', sets: 4, reps: '15-20 reps', restSec: 45, rpe: 'RPE 8', notes: 'Full ankle range of motion' },
+        ],
+      },
+      {
+        dayName: 'Sunday — Active Recovery & Decompression',
+        focusTitle: 'Joint Recovery & Parasympathetic Reset',
+        durationMin: 20,
+        targetIntensity: 'Zone 1 (RPE 4)',
+        exercises: [
+          { name: 'Dead Hang from Pull-up Bar', sets: 3, reps: '45 seconds', restSec: 45, rpe: 'RPE 6', notes: 'Spinal decompression and grip health' },
+          { name: 'Floor Thoracic, Hip Flexor & Hamstring Mobility Flow', sets: 1, reps: '15 mins', restSec: 0, rpe: 'RPE 4', notes: 'Deep nasal breathing and stretching' },
         ],
       },
     ];
   } else {
-    // Athletic conditioning & Longevity (Balanced strength, mobility & VO2 max)
-    workoutSplitName = 'Athletic Functional Performance & Longevity Protocol';
-    recommendedSessionsPerWeek = 4;
+    // 7-Day Athletic conditioning & Longevity (Balanced strength, mobility & VO2 max)
+    workoutSplitName = '7-Day Athletic Performance & Longevity Protocol';
+    recommendedSessionsPerWeek = 7;
     routines = [
       {
-        dayName: 'Day 1 (Strength & Kinetic Power)',
+        dayName: 'Monday — Strength & Kinetic Power',
         focusTitle: 'Multi-Joint Compound Power',
         durationMin: 45,
         targetIntensity: 'RPE 8',
@@ -412,7 +480,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 2 (Aerobic Engine & Zone 2 VO2 Max)',
+        dayName: 'Tuesday — Aerobic Engine & Zone 2 VO2 Max',
         focusTitle: 'Mitochondrial Density & Cardiovascular Longevity',
         durationMin: 40,
         targetIntensity: 'Zone 2 (130-145 BPM)',
@@ -422,7 +490,7 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 3 (Hypertrophy & Structural Balance)',
+        dayName: 'Wednesday — Hypertrophy & Structural Balance',
         focusTitle: 'Functional Upper & Lower Stability',
         durationMin: 45,
         targetIntensity: 'RPE 7.5',
@@ -434,7 +502,18 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
         ],
       },
       {
-        dayName: 'Day 4 (High-Intensity Interval Sprints)',
+        dayName: 'Thursday — Core, Grip & Recovery Flow',
+        focusTitle: 'Spinal Resilience & Active Flush',
+        durationMin: 30,
+        targetIntensity: 'RPE 5–6',
+        exercises: [
+          { name: 'Farmer Walk Carries', sets: 3, reps: '40 meters', restSec: 60, rpe: 'RPE 7.5', notes: 'Loaded posture and grip endurance' },
+          { name: 'Core Plank & Isometric Hold', sets: 3, reps: '45 sec', restSec: 45, rpe: 'RPE 7.5', notes: 'Anti-extension core bracing' },
+          { name: 'Thoracic & Hip Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Active joint decompression' },
+        ],
+      },
+      {
+        dayName: 'Friday — High-Intensity Interval Sprints',
         focusTitle: 'Anaerobic Threshold & VO2 Max Spikes',
         durationMin: 30,
         targetIntensity: 'High Intensity Intervals (90% Max HR)',
@@ -443,8 +522,42 @@ export function computeAdaptiveBlueprint(inputs: UserAdaptiveInputs): AdaptiveLi
           { name: 'Dead Hang from Pull-up Bar', sets: 3, reps: '60 seconds', restSec: 45, rpe: 'RPE 7', notes: 'Decompresses vertebrae and strengthens grip' },
         ],
       },
+      {
+        dayName: 'Saturday — Unilateral Power & Posterior Chain',
+        focusTitle: 'Athletic Balance, Glutes & Upper Pull',
+        durationMin: 40,
+        targetIntensity: 'RPE 7.5–8',
+        exercises: [
+          { name: 'Bulgarian Split Squats', sets: 3, reps: '10 reps/leg', restSec: 60, rpe: 'RPE 8', notes: 'Single-leg stability and power' },
+          { name: 'Romanian Deadlifts (Barbell or DB)', sets: 3, reps: '10 reps', restSec: 75, rpe: 'RPE 8', notes: 'Hamstring and glute resilience' },
+          { name: 'Incline Dumbbell Chest Press (30° Angle)', sets: 3, reps: '10-12 reps', restSec: 60, rpe: 'RPE 8', notes: 'Balanced upper-body pressing' },
+        ],
+      },
+      {
+        dayName: 'Sunday — Active Recovery & Parasympathetic Reset',
+        focusTitle: 'Easy Zone-1 Flush & Full Mobility',
+        durationMin: 25,
+        targetIntensity: 'Zone 1 (RPE 4)',
+        exercises: [
+          { name: 'Stationary Recumbent Bike Cooldown', sets: 1, reps: '15 mins easy', restSec: 0, rpe: 'RPE 4', notes: 'Low-resistance circulation flush' },
+          { name: 'Floor Thoracic, Hip Flexor & Hamstring Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Deep nasal breathing and recovery' },
+        ],
+      },
     ];
   }
+
+  // Enrich every exercise card with accurate description & step-by-step How-To instructions
+  routines = routines.map((day) => ({
+    ...day,
+    exercises: day.exercises.map((ex) => {
+      const guide = getExerciseGuide(ex.name, ex.notes);
+      return {
+        ...ex,
+        description: ex.description || guide.description,
+        howTo: ex.howTo && ex.howTo.length > 0 ? ex.howTo : guide.howTo,
+      };
+    }),
+  }));
 
   // 8. Dynamic Meal Plan Tailored to Calories, Macros, and Dietary Preference
   const dailyMealPlan: MealItem[] = generateDynamicMealPlan(targetCalories, macros, dietaryPreference);
@@ -694,11 +807,14 @@ function buildHomeGymWeeklyPlan(
 }
 
 function buildBodyweightFloorPlan(
+  fitnessGoal: UserAdaptiveInputs['fitnessGoal'],
   intensityLevel: UserAdaptiveInputs['intensityLevel']
 ): { splitName: string; routines: WorkoutRoutineDay[] } {
   const isBeginner = intensityLevel === 'BEGINNER_LIGHT';
+  const isHypertrophy = fitnessGoal === 'MUSCLE_HYPERTROPHY';
+  const splitSuffix = isHypertrophy ? 'Strength & Hypertrophy Focus' : 'Fat-Burn & Mobility Focus';
   return {
-    splitName: 'Bodyweight & Floor Calisthenics Protocol (No Equipment)',
+    splitName: `7-Day Bodyweight & Floor Calisthenics (${splitSuffix})`,
     routines: [
       {
         dayName: 'Monday — Upper Body & Core Push',
@@ -707,7 +823,7 @@ function buildBodyweightFloorPlan(
         targetIntensity: 'RPE 7.5–8',
         exercises: [
           { name: 'Jumping Jacks (Floor Warm-Up)', sets: 2, reps: '40 reps', restSec: 30, rpe: 'RPE 5', notes: 'Warm up shoulders and wrists' },
-          { name: 'Standard / Incline Push-Ups', sets: 4, reps: '10-15 reps', restSec: 60, rpe: 'RPE 8', notes: 'Body in straight line, elbows 45°' },
+          { name: 'Standard / Incline Push-Ups', sets: 4, reps: isHypertrophy ? '12-15 reps' : '10-15 reps', restSec: 60, rpe: 'RPE 8', notes: 'Body in straight line, elbows 45°' },
           { name: 'Pike Push-Ups', sets: 3, reps: '8-12 reps', restSec: 60, rpe: 'RPE 8', notes: 'Targets shoulders without weights' },
           { name: 'Floor Plank & Shoulder Taps', sets: 3, reps: '40 sec', restSec: 45, rpe: 'RPE 8', notes: 'Zero hip sway' },
         ],
@@ -759,18 +875,42 @@ function buildBodyweightFloorPlan(
           { name: 'Jumping Jacks', sets: 3, reps: '60 sec', restSec: 45, rpe: 'RPE 8', notes: 'Cardio finisher' },
         ],
       },
+      {
+        dayName: 'Saturday — Unilateral Legs, Core & Upper Endurance',
+        focusTitle: 'Single-Leg Balance, Glutes & Push-Up Volume',
+        durationMin: 30,
+        targetIntensity: 'RPE 7.5',
+        exercises: [
+          { name: 'Reverse Lunges', sets: 3, reps: '12 reps/leg', restSec: 45, rpe: 'RPE 8', notes: 'Upright posture, smooth control' },
+          { name: 'Close-Grip Floor Push-Ups', sets: 3, reps: '10-12 reps', restSec: 45, rpe: 'RPE 8', notes: 'Triceps & inner chest focus' },
+          { name: 'Floor Glute Bridges', sets: 3, reps: '20 reps', restSec: 45, rpe: 'RPE 7.5', notes: '2s glute squeeze at top' },
+          { name: 'Floor Plank & Shoulder Taps', sets: 3, reps: '40 sec', restSec: 40, rpe: 'RPE 7.5', notes: 'Anti-rotation core bracing' },
+        ],
+      },
+      {
+        dayName: 'Sunday — Active Recovery, Mobility & Breathing',
+        focusTitle: 'Joint Mobility & Parasympathetic Reset',
+        durationMin: 20,
+        targetIntensity: 'Zone 1 (RPE 4)',
+        exercises: [
+          { name: 'Light Brisk Walk / Indoor March', sets: 1, reps: '10 mins easy', restSec: 0, rpe: 'RPE 4', notes: 'Gentle blood flow' },
+          { name: 'Floor Thoracic, Hip Flexor & Hamstring Mobility Flow', sets: 1, reps: '10 mins', restSec: 0, rpe: 'RPE 4', notes: 'Deep nasal breathing and joint decompression' },
+        ],
+      },
     ],
   };
 }
 
 function buildCardioConditioningPlan(
   equipment: HomeEquipmentId[],
+  fitnessGoal: UserAdaptiveInputs['fitnessGoal'],
   intensityLevel: UserAdaptiveInputs['intensityLevel']
 ): { splitName: string; routines: WorkoutRoutineDay[] } {
   const hasBike = equipment.includes('FITNESS_BIKE');
   const isBeginner = intensityLevel === 'BEGINNER_LIGHT';
+  const goalLabel = fitnessGoal === 'FAT_LOSS' ? 'Fat-Burn' : 'VO2 Max & Stamina';
   return {
-    splitName: 'Cardio & Fat-Burn Conditioning Protocol (Zone-2 + HIIT)',
+    splitName: `7-Day Cardio & Conditioning Protocol (${goalLabel})`,
     routines: [
       {
         dayName: 'Monday — Zone-2 Aerobic Base',
@@ -826,6 +966,29 @@ function buildCardioConditioningPlan(
             ? { name: 'Stationary Fitness Bike Endurance Ride', sets: 1, reps: '30 mins', restSec: 0, rpe: 'RPE 6.5', notes: 'Consistent wattage & cadence' }
             : { name: 'Incline Treadmill / Outdoor Jog', sets: 1, reps: '30 mins', restSec: 0, rpe: 'RPE 6.5', notes: 'Steady aerobic output' },
           { name: 'Mountain Climbers & Plank Circuit', sets: 3, reps: '30s + 30s', restSec: 45, rpe: 'RPE 7.5', notes: 'Core endurance finisher' },
+        ],
+      },
+      {
+        dayName: 'Saturday — Metabolic Bodyweight & Agility',
+        focusTitle: 'Strength Maintenance & Aerobic Threshold',
+        durationMin: 30,
+        targetIntensity: 'RPE 7.5–8',
+        exercises: [
+          { name: 'Bodyweight Squats (Tempo 3-1-1)', sets: 3, reps: '15 reps', restSec: 45, rpe: 'RPE 7.5', notes: 'Preserves leg strength alongside cardio' },
+          { name: 'Standard / Incline Push-Ups', sets: 3, reps: '12 reps', restSec: 45, rpe: 'RPE 7.5', notes: 'Upper-body tone & posture' },
+          { name: 'Jumping Jacks', sets: 4, reps: '45 sec', restSec: 30, rpe: 'RPE 8', notes: 'Rhythmic aerobic conditioning' },
+        ],
+      },
+      {
+        dayName: 'Sunday — Restorative Spin & Mobility',
+        focusTitle: 'Parasympathetic Recovery & Joint Reset',
+        durationMin: 20,
+        targetIntensity: 'Zone 1 (RPE 4)',
+        exercises: [
+          hasBike
+            ? { name: 'Easy Fitness Bike Recovery Spin', sets: 1, reps: '12 mins light', restSec: 0, rpe: 'RPE 4', notes: 'Very light spin for circulation' }
+            : { name: 'Light Brisk Walk / Indoor March', sets: 1, reps: '12 mins easy', restSec: 0, rpe: 'RPE 4', notes: 'Easy recovery steps' },
+          { name: 'Floor Thoracic, Hip Flexor & Hamstring Mobility Flow', sets: 1, reps: '8 mins', restSec: 0, rpe: 'RPE 4', notes: 'Deep breathing and hip/hamstring release' },
         ],
       },
     ],

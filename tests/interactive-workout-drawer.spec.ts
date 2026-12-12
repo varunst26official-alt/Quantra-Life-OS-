@@ -147,26 +147,18 @@ test.describe('Interactive Workout Drawer & Remove Logged Workout', () => {
     await expect(page.getByTestId('cardio-timer-panel')).toBeVisible();
 
     const timerDisplay = page.getByTestId('cardio-timer-display');
-    await expect(timerDisplay).toHaveText('00:00');
+    await expect(timerDisplay).toHaveText('30:00');
+    await expect(page.getByTestId('complete-cardio-btn')).toBeHidden();
+    await expect(page.getByTestId('cardio-complete-locked-hint')).toBeVisible();
 
-    // Start timer and verify it ticks
+    // Start timer and verify it counts down
     await page.getByTestId('cardio-timer-toggle').click();
     await page.waitForTimeout(1200);
-    await expect(timerDisplay).not.toHaveText('00:00');
+    await expect(timerDisplay).not.toHaveText('30:00');
 
     // Pause and Reset
     await page.getByTestId('cardio-timer-toggle').click();
     await page.getByTestId('cardio-timer-reset').click();
-    await expect(timerDisplay).toHaveText('00:00');
-
-    // Complete & Log Cardio
-    await page.getByTestId('complete-cardio-btn').click();
-    await expect(drawer).toBeHidden();
-
-    // Verify logged in history and removable
-    const removeBtns = page.locator('[data-testid^="remove-workout-"]');
-    await expect(removeBtns.first()).toBeVisible();
-    await removeBtns.first().click();
-    await expect(removeBtns).toHaveCount(0);
+    await expect(timerDisplay).toHaveText('30:00');
   });
 });

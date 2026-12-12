@@ -4,6 +4,7 @@ import { SectionHero } from '@/components/layout/SectionHero';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { InteractiveWorkoutDrawer } from '@/components/wellness/InteractiveWorkoutDrawer';
+import { getExerciseGuide } from '@/services/exerciseGuides';
 import {
   Heart,
   Activity,
@@ -1299,6 +1300,10 @@ export const WellnessWorkspace: React.FC = () => {
                 {activePlanRoutine.exercises.map((ex, idx) => {
                   const prescribedId = `prescribed_${ex.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
                   const loggedCount = liveSets.filter((s) => s.exerciseId === prescribedId).length;
+                  const guide =
+                    ex.description && ex.howTo && ex.howTo.length > 0
+                      ? { description: ex.description, howTo: ex.howTo }
+                      : getExerciseGuide(ex.name, ex.notes);
                   return (
                     <div
                       key={idx}
@@ -1312,54 +1317,70 @@ export const WellnessWorkspace: React.FC = () => {
                           setActiveDrawerExercise(ex);
                         }
                       }}
-                      className="p-3 rounded-2xl bg-white border border-[#e4e9f1] hover:border-[#d45b73]/50 hover:shadow-sm transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                      className="p-3.5 rounded-2xl bg-white border border-[#e4e9f1] hover:border-[#d45b73]/50 hover:shadow-sm transition-all cursor-pointer flex flex-col gap-2.5"
                     >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <ExerciseDemoVisual
-                          exerciseName={ex.name}
-                          size="md"
-                          cues={ex.notes ? [ex.notes] : undefined}
-                        />
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-extrabold text-[#243047]">{ex.name}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-mono font-bold">
-                              {ex.sets} × {ex.reps}
-                            </span>
-                            {loggedCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
-                                ✓ {loggedCount} set{loggedCount > 1 ? 's' : ''} logged
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <ExerciseDemoVisual
+                            exerciseName={ex.name}
+                            size="md"
+                            cues={ex.notes ? [ex.notes] : undefined}
+                          />
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs sm:text-sm font-extrabold text-[#243047]">{ex.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-mono font-bold">
+                                {ex.sets} × {ex.reps}
                               </span>
-                            )}
+                              {loggedCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                                  ✓ {loggedCount} set{loggedCount > 1 ? 's' : ''} logged
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-semibold text-[#6f7c91]">
+                              {ex.rpe} {ex.restSec > 0 ? `· Rest ${ex.restSec}s` : ''} · {ex.notes}
+                            </p>
+                            <p className="text-[11px] text-slate-700 leading-snug">
+                              {guide.description}
+                            </p>
                           </div>
-                          <p className="text-[11px] text-[#6f7c91]">
-                            {ex.rpe} {ex.restSec > 0 ? `· Rest ${ex.restSec}s` : ''} · {ex.notes}
-                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleLoadExerciseIntoLogger(ex);
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-all"
+                          >
+                            Load into Logger
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickLogPrescribedSet(ex);
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#d45b73] hover:bg-[#b8485e] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all shadow-xs"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Log Set</span>
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleLoadExerciseIntoLogger(ex);
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-all"
-                        >
-                          Load into Logger
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleQuickLogPrescribedSet(ex);
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#d45b73] hover:bg-[#b8485e] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all shadow-xs"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Log Set</span>
-                        </button>
+                      <div className="rounded-xl bg-[#faf8f5] border border-[#e8e0d1]/70 px-3 py-2 space-y-1">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#243047]">
+                          How to do it
+                        </div>
+                        <ol className="list-decimal list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
+                          {guide.howTo.map((step, stepIdx) => (
+                            <li key={stepIdx}>{step}</li>
+                          ))}
+                        </ol>
                       </div>
                     </div>
                   );
