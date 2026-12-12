@@ -365,6 +365,44 @@ export const WellnessWorkspace: React.FC = () => {
   const [cardioIntensity, setCardioIntensity] = useState<'Low' | 'Moderate' | 'High'>('Moderate');
   const [cardioDistance, setCardioDistance] = useState<string>('');
   const [cardioCaloriesOverride, setCardioCaloriesOverride] = useState<string>('');
+  const [cardioTimerRemaining, setCardioTimerRemaining] = useState<number | null>(null);
+  const [isCardioTimerRunning, setIsCardioTimerRunning] = useState(false);
+  const [cardioTimerCompleted, setCardioTimerCompleted] = useState(false);
+
+  const cardioTargetSeconds = Math.max(60, Math.round(Number(cardioDuration) || 25) * 60);
+  const cardioDisplaySeconds = cardioTimerRemaining !== null ? cardioTimerRemaining : cardioTargetSeconds;
+
+  const handleToggleLoggerCardioTimer = () => {
+    if (cardioTimerCompleted) return;
+    if (isCardioTimerRunning) {
+      setIsCardioTimerRunning(false);
+      backgroundTimerManager.pauseTimer(2003);
+    } else {
+      const startFrom = Math.max(1, cardioDisplaySeconds);
+      setCardioTimerRemaining(startFrom);
+      setIsCardioTimerRunning(true);
+      backgroundTimerManager.startCountdown({
+        id: 2003,
+        title: `🔥 ${cardioActivity}`,
+        category: 'WORKOUT',
+        totalSeconds: startFrom,
+        onTick: (left) => setCardioTimerRemaining(left),
+        onComplete: () => {
+          setCardioTimerRemaining(0);
+          setIsCardioTimerRunning(false);
+          setCardioTimerCompleted(true);
+          showToast(`🎉 ${cardioActivity} timer complete!`);
+        },
+      });
+    }
+  };
+
+  const handleResetLoggerCardioTimer = () => {
+    setIsCardioTimerRunning(false);
+    setCardioTimerRemaining(null);
+    setCardioTimerCompleted(false);
+    backgroundTimerManager.stopTimer(2003);
+  };
 
   // Rest Timer State
   const [restSeconds, setRestSeconds] = useState<number | null>(null);
@@ -1816,7 +1854,13 @@ export const WellnessWorkspace: React.FC = () => {
                   min="1"
                   max="300"
                   value={cardioDuration}
-                  onChange={(e) => setCardioDuration(Number(e.target.value))}
+                  onChange={(e) => {
+                    setCardioDuration(Number(e.target.value));
+                    if (!isCardioTimerRunning) {
+                      setCardioTimerRemaining(null);
+                      setCardioTimerCompleted(false);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
                 />
               </div>
@@ -1859,6 +1903,55 @@ export const WellnessWorkspace: React.FC = () => {
               </div>
             </div>
 
+            {/* Live Cardio Countdown Timer Bar */}
+            <div className="p-4 rounded-2xl bg-[#17365d] bg-gradient-to-r from-[#17365d] to-[#244b7a] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Clock className="w-5 h-5 text-sky-300 shrink-0" />
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
+                    {cardioTimerCompleted ? 'Session Complete' : 'Cardio Countdown Timer'}
+                  </div>
+                  <div
+                    data-testid="cardio-logger-timer-display"
+                    className="text-2xl font-mono font-black tracking-tight"
+                  >
+                    {`${String(Math.floor(cardioDisplaySeconds / 60)).padStart(2, '0')}:${String(cardioDisplaySeconds % 60).padStart(2, '0')}`}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {!cardioTimerCompleted && (
+                  <button
+                    type="button"
+                    data-testid="cardio-logger-timer-toggle"
+                    onClick={handleToggleLoggerCardioTimer}
+                    className="px-4 py-2 rounded-xl bg-white text-[#17365d] hover:bg-sky-50 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all"
+                  >
+                    {isCardioTimerRunning ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>{cardioTimerRemaining !== null ? 'Resume' : 'Start Timer'}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="cardio-logger-timer-reset"
+                  onClick={handleResetLoggerCardioTimer}
+                  className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-all"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
+            </div>
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
@@ -1874,15 +1967,24 @@ export const WellnessWorkspace: React.FC = () => {
                 />
               </div>
 
-              <button
-                type="button"
-                data-testid="log-cardio-btn"
-                onClick={handleLogCardioSession}
-                className="px-5 py-2.5 rounded-xl bg-[#17365d] bg-gradient-to-r from-[#17365d] to-[#244b7a] hover:from-[#122b4a] hover:to-[#1d3d64] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-              >
-                <Zap className="w-4 h-4 text-amber-300" />
-                <span>Log Cardio Session</span>
-              </button>
+              {cardioTimerCompleted ? (
+                <button
+                  type="button"
+                  data-testid="log-cardio-btn"
+                  onClick={() => {
+                    handleLogCardioSession();
+                    handleResetLoggerCardioTimer();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                >
+                  <Zap className="w-4 h-4 text-amber-300" />
+                  <span>Log Cardio Session</span>
+                </button>
+              ) : (
+                <span className="px-4 py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold text-center">
+                  Start &amp; finish {Math.max(1, Math.round(Number(cardioDuration) || 25))}m timer to unlock logging
+                </span>
+              )}
             </div>
           </section>
 
