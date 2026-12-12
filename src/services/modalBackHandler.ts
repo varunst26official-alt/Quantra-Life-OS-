@@ -16,13 +16,39 @@ const modalStack: ModalRecord[] = [];
 // Flag to indicate that a popstate was initiated by our code (programmatic)
 let isProgrammaticPop = false;
 let isInitialized = false;
+let suppressRootExitUntil = 0;
+let allowNextBrowserExit = false;
+
+// Callback registered by App.tsx to show the "Confirm Exit" modal
+let onRequestExitConfirmation: (() => void) | null = null;
 
 // Track section navigation history for root back navigation
 const sectionHistory: LifeOSSection[] = [];
 
-/**
- * Generate a slugified modal URL parameter
- */
+export function setExitConfirmationHandler(handler: (() => void) | null): void {
+  onRequestExitConfirmation = handler;
+}
+
+export function confirmAppExit(): void {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      CapApp.exitApp();
+    } catch (err) {
+      console.warn('CapApp.exitApp failed:', err);
+    }
+    return;
+  }
+
+  if (typeof window !== 'undefined') {
+    allowNextBrowserExit = true;
+    window.history.go(-2);
+  }
+}
+
+export function hasOpenModals(): boolean {
+  return modalStack.length > 0;
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -31,9 +57,6 @@ function slugify(text: string): string {
     .replace(/\s+/g, '-');
 }
 
-/**
- * Get current section from store
- */
 function getCurrentSection(): LifeOSSection {
   try {
     return useLifeOSStore.getState().currentSection || 'overview';
@@ -42,9 +65,6 @@ function getCurrentSection(): LifeOSSection {
   }
 }
 
-/**
- * Synchronize the browser/webview URL hash with the active section and open drawers
- */
 function updateUrlHash(section: string, activeModalId?: string, replace = false) {
   if (typeof window === 'undefined') return;
 
@@ -53,16 +73,20 @@ function updateUrlHash(section: string, activeModalId?: string, replace = false)
 
   if (window.location.hash !== targetHash) {
     if (replace) {
-      window.history.replaceState({ section, modalId: activeModalId }, '', targetHash);
+      window.history.replaceState({ section, modalId: activeModalId, quantraGuard: true }, '', targetHash);
     } else {
-      window.history.pushState({ section, modalId: activeModalId }, '', targetHash);
+      window.history.pushState({ section, modalId: activeModalId, quantraGuard: true }, '', targetHash);
     }
   }
 }
 
-/**
- * Register a modal when it opens
- */
+function ensureRootGuard(): void {
+  if (typeof window === 'undefined') return;
+  const section = getCurrentSection();
+  const targetHash = `#/${section}`;
+  window.history.pushState({ section, quantraGuard: true }, '', targetHash);
+}
+
 export function registerModal(
   rawId: string,
   onClose: () => void,
@@ -73,7 +97,6 @@ export function registerModal(
   const id = slugify(rawId || 'drawer');
   const section = getCurrentSection();
 
-  // If already registered at the top of the stack, just update onClose handler
   const existingIndex = modalStack.findIndex((m) => m.id === id);
   if (existingIndex !== -1) {
     modalStack[existingIndex].onClose = onClose;
@@ -96,9 +119,6 @@ export function registerModal(
   return () => unregisterModal(id);
 }
 
-/**
- * Unregister a modal when it closes (e.g. from React state change, backdrop click, or unmount)
- */
 export function unregisterModal(rawId: string, wasClosedByBack = false) {
   if (typeof window === 'undefined') return;
 
@@ -110,39 +130,30 @@ export function unregisterModal(rawId: string, wasClosedByBack = false) {
   const section = getCurrentSection();
 
   if (removed && removed.pushedHistory && !wasClosedByBack) {
-    // Modal was closed by UI (X button, backdrop, cancel/save button), NOT by hardware/browser back.
-    // Clean up history stack so we don't leave dangling modal history entries.
     isProgrammaticPop = true;
+    suppressRootExitUntil = Date.now() + 350;
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      // Fallback: replace state with section URL
       const nextActiveModal = modalStack[modalStack.length - 1];
       updateUrlHash(section, nextActiveModal?.id, true);
     }
     setTimeout(() => {
       isProgrammaticPop = false;
-    }, 120);
+    }, 150);
   } else if (modalStack.length > 0) {
-    // If there is still an underlying modal open, restore its URL
     const nextActiveModal = modalStack[modalStack.length - 1];
     updateUrlHash(section, nextActiveModal.id, true);
   } else {
-    // No more modals open, restore clean section URL
     updateUrlHash(section, undefined, true);
   }
 }
 
-/**
- * Handle Back Button action (invoked by Android hardware back button or browser popstate)
- * Returns true if a modal or page navigation was handled, false otherwise.
- */
 export function handleBackAction(): boolean {
   if (modalStack.length > 0) {
-    // Pop the topmost modal
     const topModal = modalStack.pop();
     if (topModal) {
-      // Mark as closed by back so unregisterModal doesn't trigger another history.back()
+      suppressRootExitUntil = Date.now() + 350;
       try {
         topModal.onClose();
       } catch (err) {
@@ -158,18 +169,18 @@ export function handleBackAction(): boolean {
         }
         setTimeout(() => {
           isProgrammaticPop = false;
-        }, 120);
+        }, 150);
       }
-      return true; // Successfully handled closing the drawer!
+      return true;
     }
   }
 
-  // If no modals are open, check if we have section history to go back to
   if (sectionHistory.length > 1) {
-    sectionHistory.pop(); // Remove current section
+    sectionHistory.pop();
     const prevSection = sectionHistory[sectionHistory.length - 1];
     if (prevSection) {
       try {
+        suppressRootExitUntil = Date.now() + 350;
         useLifeOSStore.getState().setCurrentSection(prevSection);
         updateUrlHash(prevSection, undefined, true);
         return true;
@@ -179,12 +190,9 @@ export function handleBackAction(): boolean {
     }
   }
 
-  return false; // Nothing in app stack to handle
+  return false;
 }
 
-/**
- * Inform the navigation system that the user switched sections
- */
 export function syncSectionWithUrl(section: LifeOSSection) {
   if (typeof window === 'undefined') return;
 
@@ -193,15 +201,11 @@ export function syncSectionWithUrl(section: LifeOSSection) {
     sectionHistory.push(section);
   }
 
-  // Update hash if not already on this section and no modal is currently pushing
   if (modalStack.length === 0) {
     updateUrlHash(section, undefined, false);
   }
 }
 
-/**
- * Parse URL hash on initial load to restore section or open drawer
- */
 function parseInitialHash() {
   if (typeof window === 'undefined') return;
 
@@ -231,17 +235,12 @@ function parseInitialHash() {
   }
 }
 
-/**
- * Initialize the universal Back Button & URL Navigation system
- */
 export function initModalBackSystem() {
   if (isInitialized || typeof window === 'undefined') return;
   isInitialized = true;
 
-  // 1. Initial URL inspection
   parseInitialHash();
 
-  // Ensure initial section is in history
   const initialSection = getCurrentSection();
   if (sectionHistory.length === 0) {
     sectionHistory.push(initialSection);
@@ -249,18 +248,25 @@ export function initModalBackSystem() {
   if (!window.location.hash) {
     updateUrlHash(initialSection, undefined, true);
   }
+  // Push a root history guard so browser back at root triggers confirmation instead of leaving the app
+  ensureRootGuard();
 
-  // 2. Browser / WebView popstate listener
+  // Browser / WebView popstate listener
   window.addEventListener('popstate', () => {
+    if (allowNextBrowserExit) {
+      allowNextBrowserExit = false;
+      return;
+    }
+
     if (isProgrammaticPop) {
       isProgrammaticPop = false;
       return;
     }
 
     if (modalStack.length > 0) {
-      // Top modal was open, close it
       const topModal = modalStack.pop();
       if (topModal) {
+        suppressRootExitUntil = Date.now() + 350;
         try {
           topModal.onClose();
         } catch (err) {
@@ -270,23 +276,45 @@ export function initModalBackSystem() {
       return;
     }
 
-    // Inspect if hash changed to another section
-    parseInitialHash();
+    if (Date.now() < suppressRootExitUntil) {
+      return;
+    }
+
+    // If user navigated between sections in browser, go back cleanly
+    if (sectionHistory.length > 1) {
+      sectionHistory.pop();
+      const prevSection = sectionHistory[sectionHistory.length - 1];
+      if (prevSection) {
+        useLifeOSStore.getState().setCurrentSection(prevSection);
+        return;
+      }
+    }
+
+    // At root with no open modals: re-push guard and ask confirmation before leaving
+    ensureRootGuard();
+    if (onRequestExitConfirmation) {
+      onRequestExitConfirmation();
+    }
   });
 
-  // 3. Android Hardware Back Button listener via Capacitor
+  // Warn before closing browser tab/window while a drawer/modal is open
+  window.addEventListener('beforeunload', (e) => {
+    if (modalStack.length > 0) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // Android Hardware Back Button listener via Capacitor
   if (Capacitor.isNativePlatform()) {
     try {
-      CapApp.addListener('backButton', ({ canGoBack }) => {
+      CapApp.addListener('backButton', () => {
         const handled = handleBackAction();
-
         if (!handled) {
-          // If no modals were open and we are on the root section, exit or minimize app
-          if (getCurrentSection() === 'overview' || !canGoBack) {
-            CapApp.exitApp();
+          if (onRequestExitConfirmation) {
+            onRequestExitConfirmation();
           } else {
-            // Try going back in WebView history
-            window.history.back();
+            CapApp.exitApp();
           }
         }
       });

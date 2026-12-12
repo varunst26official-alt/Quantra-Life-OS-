@@ -5,7 +5,12 @@ import { useLifeOSStore } from '@/stores/lifeosStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { initUserStorageAutoSave, loadUserScopedData } from '@/services/userStorage';
 import { consumeGoogleOAuthHashIfPresent } from '@/services/googleDriveStorage';
-import { initModalBackSystem, syncSectionWithUrl } from '@/services/modalBackHandler';
+import {
+  initModalBackSystem,
+  syncSectionWithUrl,
+  setExitConfirmationHandler,
+  confirmAppExit,
+} from '@/services/modalBackHandler';
 import { initErrorTelemetry } from '@/services/errorTelemetry';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PrivacyTermsModal } from '@/components/legal/PrivacyTermsModal';
@@ -46,6 +51,12 @@ export function App() {
   const { currentSection, fetchLifeOSData } = useLifeOSStore();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    setExitConfirmationHandler(() => setIsExitConfirmOpen(true));
+    return () => setExitConfirmationHandler(null);
+  }, []);
 
   useEffect(() => {
     initErrorTelemetry();
@@ -183,6 +194,53 @@ export function App() {
         isOpen={isPrivacyOpen}
         onClose={() => setIsPrivacyOpen(false)}
       />
+
+      {/* 7. Exit App Confirmation Modal */}
+      {isExitConfirmOpen && (
+        <div
+          onClick={() => setIsExitConfirmOpen(false)}
+          className="fixed inset-0 z-[10100] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm exit Quantra"
+          data-testid="exit-confirm-modal"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white rounded-3xl border border-[#e4e9f1] shadow-2xl p-6 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h3 className="text-base font-extrabold text-[#243047]">
+                Close Quantra?
+              </h3>
+              <p className="text-xs text-[#6f7c91] leading-relaxed">
+                Are you sure you want to exit? Any unsubmitted changes in an open screen will not be saved.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="exit-stay-btn"
+                onClick={() => setIsExitConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Stay in App
+              </button>
+              <button
+                type="button"
+                data-testid="exit-confirm-btn"
+                onClick={() => {
+                  setIsExitConfirmOpen(false);
+                  confirmAppExit();
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Exit App
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </ErrorBoundary>
   );

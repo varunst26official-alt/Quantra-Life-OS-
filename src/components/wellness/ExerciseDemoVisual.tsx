@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, X } from 'lucide-react';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 export type ExercisePoseKey =
   | 'bench_press'
@@ -378,6 +379,12 @@ export const ExerciseDemoVisual: React.FC<ExerciseDemoVisualProps> = ({
 }) => {
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+
+  useModalDismiss(
+    allowZoom && isZoomOpen,
+    () => setIsZoomOpen(false),
+    'exercise-form-guide'
+  );
   const pose = resolveExercisePoseKey(exerciseName);
   const meta = POSE_LABELS[pose];
   const realisticImg = !imgFailed ? REALISTIC_EXERCISE_IMAGES[pose] : undefined;

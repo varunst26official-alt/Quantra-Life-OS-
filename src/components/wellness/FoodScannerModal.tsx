@@ -14,6 +14,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { MealType } from '@/types/lifeos';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import {
   BarcodeProductResult,
   calculateFromPer100g,
@@ -112,6 +113,23 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanIntervalRef = useRef<number | null>(null);
+
+  useModalDismiss(
+    isOpen,
+    () => {
+      if (scanIntervalRef.current !== null) {
+        window.clearInterval(scanIntervalRef.current);
+        scanIntervalRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      setCameraActive(false);
+      onClose();
+    },
+    'food-scanner'
+  );
 
   useEffect(() => {
     setMode(initialMode);

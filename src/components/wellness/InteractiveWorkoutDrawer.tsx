@@ -16,6 +16,14 @@ import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { ExerciseItem } from '@/services/adaptiveLifeEngine';
 import { getExerciseGuide } from '@/services/exerciseGuides';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
+import { useAuthStore } from '@/stores/authStore';
+
+function getDrawerProgressKey(userId: string | undefined, exerciseName: string): string {
+  const today = new Date().toISOString().split('T')[0];
+  const uid = userId || 'anon';
+  const slug = exerciseName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  return `quantra_drawer_sets_${uid}_${today}_${slug}`;
+}
 
 export interface DrawerSetEntry {
   setNumber: number;
@@ -162,14 +170,32 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
       n.includes('stretch') ||
       n.includes('mobility');
     const weight = isBodyweight ? 0 : defaultWeightKg;
+    const activeUid = useAuthStore.getState().user?.id;
+    const storageKey = getDrawerProgressKey(activeUid, exercise.name);
+
+    let restored: DrawerSetEntry[] | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as DrawerSetEntry[];
+          if (Array.isArray(parsed) && parsed.length === count) {
+            restored = parsed;
+          }
+        }
+      } catch {
+        // Ignore malformed storage
+      }
+    }
 
     setSets(
-      Array.from({ length: count }, (_, idx) => ({
-        setNumber: idx + 1,
-        weightKg: weight,
-        reps: defaultReps,
-        done: false,
-      }))
+      restored ||
+        Array.from({ length: count }, (_, idx) => ({
+          setNumber: idx + 1,
+          weightKg: weight,
+          reps: defaultReps,
+          done: false,
+        }))
     );
 
     return () => {
@@ -241,24 +267,41 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
     backgroundTimerManager.stopTimer(2002);
   };
 
+  const persistSetsDraft = (nextSets: DrawerSetEntry[]) => {
+    if (!exercise || typeof window === 'undefined') return;
+    try {
+      const uid = useAuthStore.getState().user?.id;
+      window.localStorage.setItem(
+        getDrawerProgressKey(uid, exercise.name),
+        JSON.stringify(nextSets)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const handleUpdateSetField = (
     setNumber: number,
     field: 'weightKg' | 'reps',
     value: number
   ) => {
-    setSets((prev) =>
-      prev.map((s) =>
+    setSets((prev) => {
+      const next = prev.map((s) =>
         s.setNumber === setNumber
           ? { ...s, [field]: Number.isFinite(value) ? Math.max(0, value) : 0 }
           : s
-      )
-    );
+      );
+      persistSetsDraft(next);
+      return next;
+    });
   };
 
   const handleLogSet = (setNumber: number) => {
-    setSets((prev) =>
-      prev.map((s) => (s.setNumber === setNumber ? { ...s, done: true } : s))
-    );
+    setSets((prev) => {
+      const next = prev.map((s) => (s.setNumber === setNumber ? { ...s, done: true } : s));
+      persistSetsDraft(next);
+      return next;
+    });
     const defaultDuration = exercise.restSec > 0 ? exercise.restSec : restPreset || 90;
     startRestCountdown(defaultDuration);
   };
@@ -282,6 +325,14 @@ export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> =
     if (!allSetsDone) return;
     setIsRestRunning(false);
     backgroundTimerManager.stopTimer(2001);
+    if (typeof window !== 'undefined') {
+      try {
+        const uid = useAuthStore.getState().user?.id;
+        window.localStorage.removeItem(getDrawerProgressKey(uid, exercise.name));
+      } catch {
+        // Ignore storage errors
+      }
+    }
     onCompleteStrength({
       exercise,
       muscleGroup,

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLifeOSStore } from '@/stores/lifeosStore';
 import { useAuthStore } from '@/stores/authStore';
 import { SectionHero } from '@/components/layout/SectionHero';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { backgroundTimerManager } from '@/services/backgroundTimerService';
 import { ExerciseDemoVisual } from '@/components/wellness/ExerciseDemoVisual';
 import { InteractiveWorkoutDrawer } from '@/components/wellness/InteractiveWorkoutDrawer';
@@ -344,6 +345,8 @@ export const WellnessWorkspace: React.FC = () => {
   // Sound & Notification Preferences State
   const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [soundPrefs, setSoundPrefs] = useState<SoundPreferences>(() => getSoundPreferences());
+
+  useModalDismiss(soundModalOpen, () => setSoundModalOpen(false), 'sound-preferences');
 
   // Water Goal Reminders State
   const [waterReminders, setWaterReminders] = useState<WaterReminderSettings>(() =>
