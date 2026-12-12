@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { LifeOSCategory, PriorityLevel } from '@/types/lifeos';
 import { CashFlowVisualizationCard } from '@/components/finance/CashFlowVisualizationCard';
+import { MonthlyIncomeAllocationCard } from '@/components/finance/MonthlyIncomeAllocationCard';
 import { useAuthStore } from '@/stores/authStore';
 import { STAGGER_CONTAINER, FADE_SLIDE_UP } from '@/utils/motionPresets';
 
@@ -713,6 +714,9 @@ export const LifeOverviewWorkspace: React.FC = () => {
         </div>
       </div>
 
+      {/* Monthly Income & Allocation Engine */}
+      <MonthlyIncomeAllocationCard />
+
       {/* Consolidated Detailed Analytics & Biometrics (Collapsible so Overview stays scannable) */}
       <div className="space-y-4">
         <button
@@ -751,7 +755,7 @@ export const LifeOverviewWorkspace: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                 <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
                   <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
                     <span>Adult BMI</span>

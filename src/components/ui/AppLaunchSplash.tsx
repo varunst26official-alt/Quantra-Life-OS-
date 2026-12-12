@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
-import { QuantraLogo } from '@/components/ui/QuantraLogo';
 
 interface AppLaunchSplashProps {
   mode: 'opening' | 'signing-in';
@@ -27,9 +26,9 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
       const t = setTimeout(() => onComplete?.(), 3000);
       return () => clearTimeout(t);
     }
-    const t1 = setTimeout(() => setStepIdx(1), 420);
-    const t2 = setTimeout(() => setStepIdx(2), 880);
-    const t3 = setTimeout(() => onComplete?.(), 1400);
+    const t1 = setTimeout(() => setStepIdx(1), 950);
+    const t2 = setTimeout(() => setStepIdx(2), 1950);
+    const t3 = setTimeout(() => onComplete?.(), 3000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -78,9 +77,13 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
             initial={{ scale: 0.6, opacity: 0, rotate: -10 }}
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className="relative z-10 w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl flex items-center justify-center p-2"
+            className="relative z-10 w-20 h-20 rounded-2xl overflow-hidden border border-[#e5b869]/45 shadow-2xl flex items-center justify-center"
           >
-            <QuantraLogo size="lg" variant="icon" animated={false} />
+            <img
+              src="/quantra-logo.png"
+              alt="Quantra Logo"
+              className="w-full h-full object-cover"
+            />
           </motion.div>
         </div>
 

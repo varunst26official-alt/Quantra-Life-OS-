@@ -337,6 +337,8 @@ export const FinanceWorkspace: React.FC<FinanceWorkspaceProps> = ({
                   )}
                 </section>
               </div>
+
+              <MonthlyIncomeAllocationCard />
             </>
           )}
 
