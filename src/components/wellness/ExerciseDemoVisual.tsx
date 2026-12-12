@@ -24,24 +24,24 @@ export type ExercisePoseKey =
 
 export function resolveExercisePoseKey(exerciseName: string): ExercisePoseKey {
   const n = exerciseName.toLowerCase();
+  if (n.includes('rowing')) return 'rowing';
   if (n.includes('bike') || n.includes('cycling')) return 'bike';
-  if (n.includes('rowing') && n.includes('machine')) return 'rowing';
   if (n.includes('swim')) return 'swimming';
   if (n.includes('box')) return 'boxing';
-  if (n.includes('jumping jack') || n.includes('jump rope') || n.includes('mountain climber') || n.includes('hiit') || n.includes('sprint')) return 'hiit_floor';
+  if (n.includes('jumping jack') || n.includes('jump rope') || n.includes('mountain climber') || n.includes('hiit') || n.includes('sprint') || n.includes('sled')) return 'hiit_floor';
   if (n.includes('walk') || n.includes('treadmill') || n.includes('run') || n.includes('jog') || n.includes('stair') || n.includes('elliptical') || n.includes('march')) return 'walk_run';
   if (n.includes('bulgarian') || n.includes('lunge') || n.includes('step-up') || n.includes('step up')) return 'split_squat';
-  if (n.includes('squat') || n.includes('leg press') || n.includes('thruster') || n.includes('calf')) return 'squat';
-  if (n.includes('rdl') || n.includes('romanian') || n.includes('deadlift') || n.includes('swing')) return 'rdl';
-  if (n.includes('bench press') || n.includes('chest press') || n.includes('hex press') || n.includes('fly') || n.includes('dumbbell press')) return 'bench_press';
-  if (n.includes('shoulder press') || n.includes('overhead')) return 'shoulder_press';
-  if (n.includes('lateral raise')) return 'lateral_raise';
-  if (n.includes('row') || n.includes('superman') || n.includes('snow angel')) return 'row';
-  if (n.includes('pulldown') || n.includes('pull-up') || n.includes('hang')) return 'pulldown';
-  if (n.includes('curl')) return 'curl';
+  if (n.includes('leg curl') || n.includes('hamstring') || n.includes('rdl') || n.includes('romanian') || n.includes('deadlift') || n.includes('swing')) return 'rdl';
+  if (n.includes('squat') || n.includes('leg press') || n.includes('leg extension') || n.includes('thruster') || n.includes('calf')) return 'squat';
   if (n.includes('tricep') || n.includes('skull') || n.includes('pushdown')) return 'tricep';
+  if (n.includes('curl')) return 'curl';
+  if (n.includes('face pull') || n.includes('rear delt') || n.includes('y-t-w') || n.includes('snow angel') || n.includes('superman') || /\brows?\b/.test(n)) return 'row';
+  if (n.includes('lateral raise')) return 'lateral_raise';
+  if (n.includes('pulldown') || n.includes('pull-up') || n.includes('pullup') || n.includes('dead hang')) return 'pulldown';
+  if (n.includes('shoulder press') || n.includes('overhead') || n.includes('military press')) return 'shoulder_press';
   if (n.includes('push-up') || n.includes('pushup')) return 'pushup';
-  if (n.includes('plank') || n.includes('bridge') || n.includes('core') || n.includes('deadbug') || n.includes('hollow') || n.includes('mobility') || n.includes('stretch')) return 'plank';
+  if (n.includes('bench press') || n.includes('chest press') || n.includes('hex press') || n.includes('fly') || n.includes('dumbbell press')) return 'bench_press';
+  if (n.includes('plank') || n.includes('bridge') || n.includes('hip thrust') || n.includes('core') || n.includes('deadbug') || n.includes('hollow') || n.includes('bird-dog') || n.includes('leg / knee raise') || n.includes('mobility') || n.includes('stretch')) return 'plank';
   return 'bench_press';
 }
 
