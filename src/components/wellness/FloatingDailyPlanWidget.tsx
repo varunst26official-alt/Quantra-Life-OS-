@@ -321,7 +321,7 @@ export const FloatingDailyPlanWidget: React.FC = () => {
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.94 }}
             onClick={() => setIsOpen(true)}
-            className="h-11 w-11 sm:h-14 sm:w-14 rounded-full bg-[#17365d] bg-gradient-to-tr from-[#17365d] via-[#244b7a] to-[#a47b3c] text-white shadow-xl shadow-[#17365d]/30 flex items-center justify-center border-2 border-white/60 hover:shadow-2xl transition-all cursor-pointer relative group"
+            className="h-10 w-10 sm:h-13 sm:w-13 rounded-full bg-[#17365d] bg-gradient-to-tr from-[#17365d] via-[#244b7a] to-[#a47b3c] text-white shadow-xl shadow-[#17365d]/30 flex items-center justify-center border-2 border-white/60 hover:shadow-2xl transition-all cursor-pointer relative group"
             title="Today's Workout & Localized Meal Protocol"
           >
             <div className="relative">
@@ -366,7 +366,7 @@ export const FloatingDailyPlanWidget: React.FC = () => {
                   setIsOpen(false);
                 }
               }}
-              className="fixed bottom-0 sm:bottom-6 sm:right-6 z-50 w-full sm:w-[490px] max-w-full bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#e4e9f1] flex flex-col max-h-[min(90vh,calc(100dvh-1rem))] sm:max-h-[86vh] overflow-hidden overscroll-contain"
+              className="fixed bottom-0 sm:bottom-6 sm:right-6 z-50 w-full sm:w-[490px] max-w-full bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#e4e9f1] flex flex-col max-h-[84dvh] sm:max-h-[84vh] overflow-hidden overscroll-contain"
             >
               {/* Mobile Drawer Top Drag Bar */}
               <div

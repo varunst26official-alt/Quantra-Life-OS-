@@ -97,7 +97,7 @@ export const BottomSheetDrawer: React.FC<BottomSheetDrawerProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: '100%', scale: 0.98 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className={`w-full ${maxWidth} h-[96dvh] sm:h-auto sm:min-h-[80vh] sm:max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-[#e8e0d1] bg-white shadow-2xl overflow-hidden cursor-default ${className}`}
+            className={`w-full ${maxWidth} h-[88dvh] max-h-[calc(100dvh-3.5rem)] sm:h-auto sm:min-h-[75vh] sm:max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-[#e8e0d1] bg-white shadow-2xl overflow-hidden cursor-default ${className}`}
           >
             {/* Top Drag Bar Handle (Pull down to close) */}
             <div

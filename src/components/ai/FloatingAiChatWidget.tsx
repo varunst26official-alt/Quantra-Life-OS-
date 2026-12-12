@@ -223,7 +223,7 @@ export const FloatingAiChatWidget: React.FC = () => {
             whileHover={{ scale: 1.06 }}
             whileTap={{ scale: 0.94 }}
             onClick={toggleFloatingChat}
-            className="relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[#17365d] hover:bg-[#122b4a] text-white shadow-xl shadow-[#17365d]/25 border-2 border-white cursor-pointer group transition-colors"
+            className="relative flex h-10 w-10 sm:h-13 sm:w-13 items-center justify-center rounded-2xl bg-[#17365d] hover:bg-[#122b4a] text-white shadow-xl shadow-[#17365d]/25 border-2 border-white cursor-pointer group transition-colors"
           >
             <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -244,8 +244,8 @@ export const FloatingAiChatWidget: React.FC = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 20 }}
             transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className={`fixed bottom-0 sm:bottom-6 inset-x-0 sm:inset-x-auto sm:right-6 z-[60] w-full sm:w-[440px] max-h-[min(90vh,calc(100dvh-1rem))] sm:max-h-[90vh] rounded-t-3xl sm:rounded-[24px] border border-[#e8dfcf] bg-white shadow-2xl overflow-hidden flex flex-col overscroll-contain transition-all ${
-              isMinimized ? 'h-16' : 'h-[min(640px,90vh)]'
+            className={`fixed bottom-0 sm:bottom-6 inset-x-0 sm:inset-x-auto sm:right-6 z-[60] w-full sm:w-[440px] max-h-[84dvh] sm:max-h-[86vh] rounded-t-3xl sm:rounded-[24px] border border-[#e8dfcf] bg-white shadow-2xl overflow-hidden flex flex-col overscroll-contain transition-all ${
+              isMinimized ? 'h-16' : 'h-[min(640px,84dvh)]'
             }`}
           >
             <BorderBeam size={220} duration={9} colorFrom="#9e783e" colorTo="#16836b" />

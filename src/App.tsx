@@ -94,40 +94,47 @@ export function App() {
     syncSectionWithUrl(currentSection);
   }, [currentSection]);
 
+  // Show 3s opening splash before loading any app screen
+  if (showOpeningSplash) {
+    return (
+      <ErrorBoundary>
+        <AnimatePresence mode="wait">
+          <AppLaunchSplash
+            key="opening-splash"
+            mode="opening"
+            onComplete={() => setShowOpeningSplash(false)}
+          />
+        </AnimatePresence>
+      </ErrorBoundary>
+    );
+  }
+
   // If user is not authenticated, show the customer Login / Register screen
   if (!isAuthenticated || !user) {
     return (
       <ErrorBoundary>
-        <AnimatePresence>
-          {showOpeningSplash && (
-            <AppLaunchSplash
-              mode="opening"
-              onComplete={() => setShowOpeningSplash(false)}
-            />
-          )}
-        </AnimatePresence>
         <AuthScreen />
+      </ErrorBoundary>
+    );
+  }
+
+  if (showSignInSplash) {
+    return (
+      <ErrorBoundary>
+        <AnimatePresence mode="wait">
+          <AppLaunchSplash
+            key="signin-splash"
+            mode="signing-in"
+            userName={user.fullName || user.email?.split('@')[0]}
+            onComplete={() => setShowSignInSplash(false)}
+          />
+        </AnimatePresence>
       </ErrorBoundary>
     );
   }
 
   return (
     <ErrorBoundary>
-      <AnimatePresence>
-        {showOpeningSplash && (
-          <AppLaunchSplash
-            mode="opening"
-            onComplete={() => setShowOpeningSplash(false)}
-          />
-        )}
-        {!showOpeningSplash && showSignInSplash && (
-          <AppLaunchSplash
-            mode="signing-in"
-            userName={user.fullName || user.email?.split('@')[0]}
-            onComplete={() => setShowSignInSplash(false)}
-          />
-        )}
-      </AnimatePresence>
       <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f6fa] text-[#243047] flex flex-col font-sans selection:bg-[#a47b3c] selection:text-white">
       {/* 0. Demo Mode Read-Only Banner */}
       <DemoModeBanner />
