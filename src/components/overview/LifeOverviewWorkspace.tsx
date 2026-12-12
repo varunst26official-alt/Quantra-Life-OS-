@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useLifeOSStore } from '@/stores/lifeosStore';
 import { useFinanceStore } from '@/stores/financeStore';
-import { SectionHero } from '@/components/layout/SectionHero';
 import { formatCurrency } from '@/utils/formatters';
+import { buildOverviewDashboardData, SectionStatus } from '@/services/overviewAggregator';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import {
@@ -15,16 +15,17 @@ import {
   Dumbbell,
   Flame,
   ArrowRight,
-  Clock,
-  Target,
   Check,
+  TrendingUp,
+  BookOpen,
+  ShieldCheck,
+  Utensils,
+  Activity,
+  ChevronDown,
 } from 'lucide-react';
 import { LifeOSCategory, PriorityLevel } from '@/types/lifeos';
 import { CashFlowVisualizationCard } from '@/components/finance/CashFlowVisualizationCard';
 import { useAuthStore } from '@/stores/authStore';
-import { SpotlightCard } from '@/components/ui/SpotlightCard';
-import { ShimmerButton } from '@/components/ui/ShimmerButton';
-import { Badge } from '@/components/ui/Badge';
 
 export const LifeOverviewWorkspace: React.FC = () => {
   const {
@@ -32,7 +33,6 @@ export const LifeOverviewWorkspace: React.FC = () => {
     toggleTaskComplete,
     addTask,
     wellness,
-    userInputs,
     activeBlueprint,
     setIsAiModalOpen,
     setCurrentSection,
@@ -41,16 +41,98 @@ export const LifeOverviewWorkspace: React.FC = () => {
     logWater,
     logWorkoutMinutes,
     logCalories,
+    workoutSessions,
+    mealLogs,
+    learningItems,
+    learningBooks,
+    documents,
+    adminChecklists,
+    focusSessions,
   } = useLifeOSStore();
 
-  const { goals, currency, getPortfolioSummary } = useFinanceStore();
+  const {
+    goals,
+    currency,
+    getPortfolioSummary,
+    assets,
+    debts,
+    incomes,
+    expenses,
+    transactions,
+  } = useFinanceStore();
   const summary = getPortfolioSummary();
 
   // Task filtering & creation state
   const [taskFilter, setTaskFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [showAllTasks, setShowAllTasks] = useState(false);
+  const [showDetailedAnalytics, setShowDetailedAnalytics] = useState(false);
+  const [dismissedInsightIds, setDismissedInsightIds] = useState<string[]>([]);
   const [isQuickTaskModalOpen, setIsQuickTaskModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const overviewData = React.useMemo(
+    () =>
+      buildOverviewDashboardData({
+        timeframe: timePeriod,
+        currency,
+        assets,
+        debts,
+        incomes,
+        expenses,
+        transactions,
+        goals,
+        tasks,
+        wellness,
+        workoutSessions,
+        recommendedSessionsPerWeek: activeBlueprint.recommendedSessionsPerWeek || 4,
+        mealLogs,
+        learningItems,
+        learningBooks,
+        documents,
+        adminChecklists,
+        focusSessions,
+        dismissedInsightIds,
+      }),
+    [
+      timePeriod,
+      currency,
+      assets,
+      debts,
+      incomes,
+      expenses,
+      transactions,
+      goals,
+      tasks,
+      wellness,
+      workoutSessions,
+      activeBlueprint.recommendedSessionsPerWeek,
+      mealLogs,
+      learningItems,
+      learningBooks,
+      documents,
+      adminChecklists,
+      focusSessions,
+      dismissedInsightIds,
+    ]
+  );
+
+  const greetingText = React.useMemo(() => {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }, []);
+
+  const todayFormatted = React.useMemo(
+    () =>
+      new Date().toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      }),
+    []
+  );
 
   // Modal dismiss & back button synchronization hook
   useModalDismiss(isQuickTaskModalOpen, () => setIsQuickTaskModalOpen(false), 'quick-add-task');
@@ -67,10 +149,6 @@ export const LifeOverviewWorkspace: React.FC = () => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
-
-  // Completed tasks count
-  const completedTasksCount = tasks.filter((t) => t.status === 'COMPLETED').length;
-  const remainingTasksCount = tasks.length - completedTasksCount;
 
   // Filtered task items
   const filteredTasks = tasks.filter((t) => {
@@ -147,144 +225,167 @@ export const LifeOverviewWorkspace: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* 1. Gradient Hero Banner */}
-      <SectionHero
-        section="overview"
-        onPrimaryAction={() => {
-          if (!useAuthStore.getState().requireAuth('customize AI Blueprint')) return;
-          setIsAiModalOpen(true);
-        }}
-        primaryActionLabel="✨ AI Adaptive Blueprint"
-        onSecondaryAction={openQuickTask}
-        secondaryActionLabel="+ Quick Add Task"
-      />
-
-      {/* Adaptive Blueprint Active Status Card */}
-      <SpotlightCard
-        spotlightColor="rgba(164, 123, 60, 0.15)"
-        className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#f5eee3] via-[#fbf9f5] to-white border border-[#e8e0d1] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#a47b3c] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#a47b3c]/20">
-            <Sparkles className="w-4 h-4 text-[#f5eee3]" />
-          </div>
+      {/* 1. Compact Personal Greeting & Weekly/Monthly/Yearly Summary */}
+      <section className="bg-white border border-[#e4e9f1] rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-extrabold text-[#243047] flex items-center gap-2">
-              <span>Adaptive LifeOS Blueprint Active</span>
-              <Badge variant="gold">
-                {userInputs.fitnessGoal ? userInputs.fitnessGoal.replace(/_/g, ' ') : 'Custom Protocol'}
-              </Badge>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#a47b3c]">
+              {todayFormatted}
             </div>
-            <p className="text-[11px] text-[#6f7c91] font-medium mt-0.5">
-              Split: <strong className="text-slate-800">{activeBlueprint.workoutSplitName}</strong> · Daily Target: <strong className="text-slate-800">{activeBlueprint.targetCalories} kcal</strong> · Water: <strong className="text-slate-800">{activeBlueprint.dailyWaterTargetLiters} L</strong>
+            <h1 className="text-xl sm:text-2xl font-black text-[#243047] mt-0.5">
+              {greetingText}
+            </h1>
+            <p className="text-xs text-[#6f7c91]">
+              Your personal progress overview across Finance, Fitness, Nutrition, Productivity, Learning &amp; Life Admin
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 bg-[#e9edf4] p-1 rounded-xl text-xs font-bold text-[#6f7c91]">
+              {(['week', 'month', 'year'] as const).map((period) => (
+                <button
+                  key={period}
+                  type="button"
+                  onClick={() => setTimePeriod(period)}
+                  className={`px-3 py-1.5 rounded-lg capitalize transition-all cursor-pointer ${
+                    timePeriod === period
+                      ? 'bg-white text-[#243047] shadow-xs'
+                      : 'hover:text-[#243047]'
+                  }`}
+                >
+                  {period}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!useAuthStore.getState().requireAuth('customize AI Blueprint')) return;
+                setIsAiModalOpen(true);
+              }}
+              className="px-3 py-2 rounded-xl bg-[#f5eee3] text-[#8a642c] hover:bg-[#ede2cf] text-xs font-extrabold cursor-pointer flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI Blueprint</span>
+            </button>
           </div>
         </div>
 
-        <ShimmerButton
-          onClick={() => {
-            if (!useAuthStore.getState().requireAuth('recalibrate LifeOS Blueprint')) return;
-            setIsAiModalOpen(true);
-          }}
-          background="linear-gradient(135deg, #17365d 0%, #16836b 100%)"
-          shimmerColor="#ffffff"
-          borderRadius="0.75rem"
-          className="px-3.5 py-1.5 text-xs font-bold text-white shadow-xs whitespace-nowrap self-start sm:self-auto"
-        >
-          ⚡ Recalibrate Entire LifeOS
-        </ShimmerButton>
-      </SpotlightCard>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+            <div className="text-[11px] font-bold text-[#6f7c91]">Goals achieved</div>
+            <div className="text-xl font-black text-[#243047] mt-0.5 tabular-nums">
+              {overviewData.totalGoals > 0
+                ? `${overviewData.completedGoals} / ${overviewData.totalGoals}`
+                : 'No goals'}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+            <div className="text-[11px] font-bold text-[#6f7c91]">Tasks completed</div>
+            <div className="text-xl font-black text-[#243047] mt-0.5 tabular-nums">
+              {overviewData.totalTasks > 0
+                ? `${overviewData.completedTasks} / ${overviewData.totalTasks}`
+                : 'No tasks'}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+            <div className="text-[11px] font-bold text-[#6f7c91]">Pending actions</div>
+            <div className="text-xl font-black text-amber-700 mt-0.5 tabular-nums">
+              {overviewData.pendingTasks}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+            <div className="text-[11px] font-bold text-[#6f7c91]">Net worth</div>
+            <div className="text-xl font-black text-[#16836b] mt-0.5 tabular-nums font-mono">
+              {formatCurrency(summary.totalNetWorth, currency)}
+            </div>
+          </div>
+        </div>
+      </section>
 
-      {/* 2. Heading Row with Period Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-2">
+      {/* 2. Main Focus: Unified Progress Across Your Life (6 Section Cards) */}
+      <section className="space-y-3">
         <div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#243047]">At a glance</h2>
-          <p className="text-xs text-[#6f7c91]">
-            A live summary across your personal life, finances, and wellness ({timePeriod} view)
+          <h2 className="text-base sm:text-lg font-extrabold text-[#243047]">
+            Progress across your life
+          </h2>
+          <p className="text-[11px] text-[#6f7c91]">
+            Calculated from real saved records ({timePeriod} view) — click any card to open its module
           </p>
         </div>
 
-        <div className="flex items-center gap-1 bg-[#e9edf4] p-1 rounded-xl self-start sm:self-auto text-xs font-bold text-[#6f7c91]">
-          {(['week', 'month', 'year'] as const).map((period) => (
-            <button
-              key={period}
-              onClick={() => setTimePeriod(period)}
-              className={`px-3 py-1.5 rounded-lg capitalize transition-all cursor-pointer ${
-                timePeriod === period
-                  ? 'bg-white text-[#243047] shadow-xs'
-                  : 'hover:text-[#243047]'
-              }`}
-            >
-              {period}
-            </button>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {overviewData.sections.map((sec) => {
+            const statusBadge: Record<SectionStatus, { label: string; cls: string }> = {
+              completed: { label: 'Completed', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+              on_track: { label: 'On Track', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+              attention: { label: 'Needs Attention', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+              no_data: { label: 'No Data Yet', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+            };
+            const badge = statusBadge[sec.status];
+            const Icon =
+              sec.sectionName === 'Finance'
+                ? TrendingUp
+                : sec.sectionName === 'Fitness & Wellness'
+                ? Dumbbell
+                : sec.sectionName === 'Nutrition'
+                ? Utensils
+                : sec.sectionName === 'Productivity'
+                ? CheckCircle2
+                : sec.sectionName === 'Learning & Career'
+                ? BookOpen
+                : ShieldCheck;
+
+            return (
+              <button
+                key={sec.sectionName}
+                type="button"
+                onClick={() => setCurrentSection(sec.sectionId)}
+                className="text-left bg-white border border-[#e4e9f1] hover:border-[#17365d]/35 rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all cursor-pointer space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-[#f5f7fb] text-[#17365d] flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold text-[#243047]">{sec.sectionName}</div>
+                      <div className="text-[10px] text-[#6f7c91]">{sec.primaryLabel}</div>
+                    </div>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge.cls}`}>
+                    {badge.label}
+                  </span>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="text-2xl font-black text-[#243047] tabular-nums">
+                    {sec.progressPercentage !== null ? `${sec.progressPercentage}%` : '—'}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-500 text-right truncate">
+                    {sec.secondaryInfo}
+                  </div>
+                </div>
+
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      sec.status === 'completed'
+                        ? 'bg-emerald-600'
+                        : sec.status === 'attention'
+                        ? 'bg-amber-500'
+                        : sec.status === 'on_track'
+                        ? 'bg-[#17365d]'
+                        : 'bg-slate-200'
+                    }`}
+                    style={{ width: `${sec.progressPercentage ?? 0}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
-      </div>
-
-      {/* 3. Metrics Grid (4 KPI Cards in Bento Style) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Active Goals */}
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs hover:border-[#a47b3c]/40 hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Active goals</span>
-            <div className="w-9 h-9 rounded-xl bg-[#f5eee3] text-[#a47b3c] flex items-center justify-center font-bold text-sm">
-              <Target className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3 tabular-nums">
-            {goals.length}
-          </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">Across your life areas</div>
-        </article>
-
-        {/* Metric 2: Today's Tasks */}
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs hover:border-[#a47b3c]/40 hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Today's tasks</span>
-            <div className="w-9 h-9 rounded-xl bg-[#edf0ff] text-[#5574d9] flex items-center justify-center font-bold text-sm">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3 tabular-nums">
-            {completedTasksCount} / {tasks.length}
-          </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium">
-            {remainingTasksCount === 0 ? 'All tasks complete! 🎉' : `${remainingTasksCount} tasks remaining`}
-          </div>
-        </article>
-
-        {/* Metric 3: Finance Snapshot */}
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs hover:border-[#a47b3c]/40 hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Finance Net Worth</span>
-            <div className="w-9 h-9 rounded-xl bg-[#e5f5ef] text-[#16836b] flex items-center justify-center font-bold text-sm">
-              ₹
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3 tabular-nums font-mono">
-            {formatCurrency(summary.totalNetWorth, currency)}
-          </div>
-          <div className="text-[11px] text-emerald-600 mt-1 font-bold tabular-nums">
-            +{summary.pnlPercentage.toFixed(1)}% portfolio growth
-          </div>
-        </article>
-
-        {/* Metric 4: Wellness Check-in */}
-        <article className="bg-white border border-[#e4e9f1] rounded-2xl p-5 shadow-xs hover:border-[#a47b3c]/40 hover:shadow-md transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#6f7c91]">Wellness check-in</span>
-            <div className="w-9 h-9 rounded-xl bg-[#fdebf0] text-[#d45b73] flex items-center justify-center font-bold text-sm">
-              ♡
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#243047] tracking-tight mt-3">
-            {wellness.workoutMinutesLogged > 0 ? 'Active' : 'Pending'}
-          </div>
-          <div className="text-[11px] text-[#6f7c91] mt-1 font-medium tabular-nums">
-            {wellness.workoutMinutesLogged}m workout · {wellness.waterLitersLogged}L water
-          </div>
-        </article>
-      </div>
+      </section>
 
       {/* 4. Interactive Quick-Action Drawer Bar */}
       <div
@@ -375,15 +476,24 @@ export const LifeOverviewWorkspace: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#e4e9f1] gap-2">
               <div className="flex items-center gap-2">
                 <h3 className="font-extrabold text-sm sm:text-base text-[#243047]">
-                  Today's priorities
+                  Today&apos;s Focus
                 </h3>
                 <span className="px-2 py-0.5 rounded-full bg-[#f5eee3] text-[#a47b3c] text-[10px] font-extrabold">
-                  {tasks.length} items
+                  {showAllTasks ? `${filteredTasks.length} items` : `Top ${Math.min(5, filteredTasks.length)}`}
                 </span>
               </div>
 
-              {/* Status Filter Tabs */}
-              <div className="flex items-center gap-1 bg-[#f4f6fa] p-1 rounded-xl text-[11px] font-bold text-[#6f7c91]">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAllTasks((v) => !v)}
+                  className="text-[11px] font-bold text-[#17365d] hover:underline cursor-pointer"
+                >
+                  {showAllTasks ? 'Show Top 5' : `View All (${filteredTasks.length})`}
+                </button>
+
+                {/* Status Filter Tabs */}
+                <div className="flex items-center gap-1 bg-[#f4f6fa] p-1 rounded-xl text-[11px] font-bold text-[#6f7c91]">
                 {(['ALL', 'PENDING', 'COMPLETED'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -397,6 +507,7 @@ export const LifeOverviewWorkspace: React.FC = () => {
                     {mode === 'ALL' ? 'All' : mode === 'PENDING' ? 'Pending' : 'Done'}
                   </button>
                 ))}
+                </div>
               </div>
             </div>
 
@@ -424,7 +535,7 @@ export const LifeOverviewWorkspace: React.FC = () => {
                   No tasks match the selected filters.
                 </div>
               ) : (
-                filteredTasks.map((task) => {
+                (showAllTasks ? filteredTasks : filteredTasks.slice(0, 5)).map((task) => {
                   const isCompleted = task.status === 'COMPLETED';
                   return (
                     <div
@@ -504,149 +615,191 @@ export const LifeOverviewWorkspace: React.FC = () => {
           </div>
         </section>
 
-        {/* Right Panel: Goal Progress (col-span-5) */}
-        <section className="lg:col-span-5 bg-white border border-[#e4e9f1] rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-4 border-b border-[#e4e9f1]">
-              <h3 className="font-extrabold text-sm sm:text-base text-[#243047]">
-                Goal progress
+        {/* Right Panel: Recent Activity & Data-Driven Insights (col-span-5) */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Section 4: Recent Activity (Latest 5 Real Events) */}
+          <section className="bg-white border border-[#e4e9f1] rounded-3xl p-5 sm:p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-[#e4e9f1]">
+              <h3 className="font-extrabold text-sm sm:text-base text-[#243047] flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#16836b]" />
+                <span>Recent activity</span>
               </h3>
-              <button
-                onClick={() => setCurrentSection('finance')}
-                className="text-xs font-bold text-[#a47b3c] hover:underline cursor-pointer flex items-center gap-1"
-              >
-                <span>Manage goals</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <span className="text-[11px] font-semibold text-[#6f7c91]">Latest 5</span>
             </div>
 
-            <div className="divide-y divide-[#e4e9f1]">
-              {goals.slice(0, 4).map((goal) => {
-                const percent = Math.min(100, Math.round((goal.currentSaved / Math.max(1, goal.targetAmount)) * 100));
-
-                return (
-                  <div key={goal.id} className="py-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs sm:text-sm font-bold text-[#243047] truncate">
-                        {goal.title}
+            {overviewData.recentActivities.length === 0 ? (
+              <p className="text-xs text-[#6f7c91] py-2">
+                No recent activity recorded yet. Log a workout, meal, transaction, or task to see it here.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#e4e9f1]">
+                {overviewData.recentActivities.map((act) => (
+                  <button
+                    key={act.id}
+                    type="button"
+                    onClick={() => setCurrentSection(act.sectionId)}
+                    className="w-full text-left py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/80 rounded-xl px-1.5 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#243047] truncate">{act.title}</div>
+                      <div className="text-[10px] text-[#6f7c91]">
+                        {act.module} · {act.date}
                       </div>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#f5eee3] text-[#a47b3c] shrink-0">
-                        {percent}%
-                      </span>
                     </div>
+                    <span className="text-[11px] font-bold text-[#17365d] shrink-0">
+                      {act.detail}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
 
-                    <div className="flex items-center justify-between text-[11px] text-[#6f7c91] font-medium">
-                      <span>
-                        {formatCurrency(goal.currentSaved, currency)} / {formatCurrency(goal.targetAmount, currency)}
-                      </span>
-                      <span>Target: {goal.targetDate.split('-')[0]}</span>
-                    </div>
-
-                    {/* Progress Bar */}
-                    <div className="h-2 rounded-full bg-[#edf0f5] overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${percent}%` }}
-                        transition={{ duration: 0.6, ease: 'easeOut' }}
-                        className="h-full bg-[#a47b3c] rounded-full"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+          {/* Section 5: Insights & Recommendations (Max 2, Dismissible) */}
+          <section className="bg-white border border-[#e4e9f1] rounded-3xl p-5 sm:p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-[#e4e9f1]">
+              <h3 className="font-extrabold text-sm sm:text-base text-[#243047] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#a47b3c]" />
+                <span>Insights &amp; recommendations</span>
+              </h3>
+              <span className="text-[10px] font-bold text-[#6f7c91]">Data-backed</span>
             </div>
-          </div>
 
-          <div className="pt-4 border-t border-[#e4e9f1] flex items-center justify-between text-xs">
-            <span className="text-[#6f7c91]">Inflation-adjusted goals</span>
-            <button
-              onClick={() => setCurrentSection('finance')}
-              className="text-[#a47b3c] font-bold hover:underline cursor-pointer"
-            >
-              + Create life goal
-            </button>
-          </div>
-        </section>
+            {overviewData.insights.length === 0 ? (
+              <p className="text-xs text-[#6f7c91] py-1">
+                Everything looks balanced based on your current records.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {overviewData.insights.map((ins) => (
+                  <div
+                    key={ins.id}
+                    className="p-3 rounded-2xl bg-[#fbf9f5] border border-[#e8e0d1] space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-extrabold text-[#243047]">{ins.title}</div>
+                      <button
+                        type="button"
+                        aria-label={`Dismiss ${ins.title}`}
+                        onClick={() => setDismissedInsightIds((prev) => [...prev, ins.id])}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#6f7c91]">{ins.reason}</p>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentSection(ins.sectionId)}
+                      className="text-[11px] font-extrabold text-[#a47b3c] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <span>{ins.actionLabel}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* 5.5 Cash Flow & Spend Intelligence Visualization (Graph vs Pie Chart Switcher for Inflows & Outflows) */}
-      <CashFlowVisualizationCard
-        title="Income & Spending Intelligence"
-        subtitle="Dynamic cash flow analytics with switchable Timeline Graphs and Category Pie Charts"
-        defaultFlow="OUTFLOW"
-        defaultFormat="GRAPH"
-      />
+      {/* Consolidated Detailed Analytics & Biometrics (Collapsible so Overview stays scannable) */}
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => setShowDetailedAnalytics((v) => !v)}
+          className="w-full px-4 py-3 rounded-2xl bg-white border border-[#e4e9f1] hover:bg-slate-50 flex items-center justify-between text-xs font-extrabold text-[#243047] cursor-pointer shadow-xs"
+        >
+          <span>Detailed Cash Flow Analytics &amp; Biometrics Snapshot</span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-500 transition-transform ${
+              showDetailedAnalytics ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-      {/* 6. Fitness & Nutrition Snapshot (Reference HTML Footer Row) */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-[#243047]">
-            Fitness & Nutrition snapshot
-          </h3>
-          <button
-            onClick={() => setCurrentSection('wellness')}
-            className="text-xs font-bold text-[#d45b73] hover:underline cursor-pointer flex items-center gap-1"
-          >
-            <span>Open wellness workspace</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        {showDetailedAnalytics && (
+          <div className="space-y-5">
+            <CashFlowVisualizationCard
+              title="Income & Spending Intelligence"
+              subtitle="Dynamic cash flow analytics with switchable Timeline Graphs and Category Pie Charts"
+              defaultFlow="OUTFLOW"
+              defaultFormat="GRAPH"
+            />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
-              <span>Adult BMI</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${bmiCategory.color}`}>
-                {bmiCategory.label}
-              </span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#243047] mt-2">
-              {hasBodyMetrics ? bmi : '--'}
-            </div>
-            <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
-              {hasBodyMetrics ? `${wellness.heightCm} cm · ${wellness.weightKg} kg` : 'Set your height & weight'}
-            </div>
-          </article>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-[#243047]">
+                  Fitness &amp; Nutrition snapshot
+                </h3>
+                <button
+                  onClick={() => setCurrentSection('wellness')}
+                  className="text-xs font-bold text-[#d45b73] hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <span>Open wellness workspace</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
 
-          <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
-              <span>Workout minutes</span>
-              <span className="text-[10px] font-bold text-[#d45b73]">This week</span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#243047] mt-2">
-              {wellness.workoutMinutesLogged} min
-            </div>
-            <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
-              Target: 150 min / week
-            </div>
-          </article>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
+                    <span>Adult BMI</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${bmiCategory.color}`}>
+                      {bmiCategory.label}
+                    </span>
+                  </div>
+                  <div className="text-2xl font-extrabold text-[#243047] mt-2">
+                    {hasBodyMetrics ? bmi : '--'}
+                  </div>
+                  <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
+                    {hasBodyMetrics ? `${wellness.heightCm} cm · ${wellness.weightKg} kg` : 'Set your height & weight'}
+                  </div>
+                </article>
 
-          <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
-              <span>Nutrition logged</span>
-              <span className="text-[10px] font-bold text-amber-600">Today</span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#243047] mt-2">
-              {wellness.caloriesLogged} kcal
-            </div>
-            <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
-              {wellness.caloriesTarget > 0 ? `Target: ${wellness.caloriesTarget} kcal` : 'Target: Not set'}
-            </div>
-          </article>
+                <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
+                    <span>Workout minutes</span>
+                    <span className="text-[10px] font-bold text-[#d45b73]">This week</span>
+                  </div>
+                  <div className="text-2xl font-extrabold text-[#243047] mt-2">
+                    {wellness.workoutMinutesLogged} min
+                  </div>
+                  <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
+                    Target: 150 min / week
+                  </div>
+                </article>
 
-          <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
-            <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
-              <span>Water intake</span>
-              <span className="text-[10px] font-bold text-sky-600">Hydration</span>
+                <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
+                    <span>Nutrition logged</span>
+                    <span className="text-[10px] font-bold text-amber-600">Today</span>
+                  </div>
+                  <div className="text-2xl font-extrabold text-[#243047] mt-2">
+                    {wellness.caloriesLogged} kcal
+                  </div>
+                  <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
+                    {wellness.caloriesTarget > 0 ? `Target: ${wellness.caloriesTarget} kcal` : 'Target: Not set'}
+                  </div>
+                </article>
+
+                <article className="bg-white border border-[#e4e9f1] rounded-2xl p-4 shadow-xs">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6f7c91]">
+                    <span>Water intake</span>
+                    <span className="text-[10px] font-bold text-sky-600">Hydration</span>
+                  </div>
+                  <div className="text-2xl font-extrabold text-[#243047] mt-2">
+                    {wellness.waterLitersLogged} L
+                  </div>
+                  <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
+                    {wellness.waterTargetLiters > 0 ? `Goal: ${wellness.waterTargetLiters} L / day` : 'Goal: Not set'}
+                  </div>
+                </article>
+              </div>
             </div>
-            <div className="text-2xl font-extrabold text-[#243047] mt-2">
-              {wellness.waterLitersLogged} L
-            </div>
-            <div className="text-[11px] text-[#6f7c91] mt-0.5 font-medium">
-              {wellness.waterTargetLiters > 0 ? `Goal: ${wellness.waterTargetLiters} L / day` : 'Goal: Not set'}
-            </div>
-          </article>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Quick Add Task Modal */}
