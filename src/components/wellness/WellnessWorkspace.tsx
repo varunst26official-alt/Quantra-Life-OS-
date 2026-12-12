@@ -342,7 +342,7 @@ export const WellnessWorkspace: React.FC = () => {
   }, [liveSets, liveSetsStorageKey]);
 
   // Current Set Inputs
-  const [currentWeight, setCurrentWeight] = useState(60);
+  const [currentWeight, setCurrentWeight] = useState(10);
   const [currentReps, setCurrentReps] = useState(10);
   const [currentRpe, setCurrentRpe] = useState(8);
 

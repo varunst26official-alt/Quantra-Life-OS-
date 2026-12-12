@@ -112,7 +112,7 @@ function formatMMSS(totalSeconds: number): string {
 export const InteractiveWorkoutDrawer: React.FC<InteractiveWorkoutDrawerProps> = ({
   exercise,
   muscleGroup,
-  defaultWeightKg = 20,
+  defaultWeightKg = 10,
   onClose,
   onCompleteStrength,
   onCompleteCardio,
