@@ -26,7 +26,10 @@ test.describe('Interactive Workout Drawer & Remove Logged Workout', () => {
       await passwordInputs.nth(0).fill('Password123!');
       await passwordInputs.nth(1).fill('Password123!');
       await page.locator('button[type="submit"]:has-text("Complete Registration")').click();
-      await page.waitForSelector('button:has-text("Fitness & Wellness")', { timeout: 10000 });
+      await page
+        .locator('[data-testid="section-wellness"], button:has-text("Wellness")')
+        .first()
+        .waitFor({ state: 'attached', timeout: 10000 });
       await page.waitForTimeout(400);
     }
 
@@ -38,9 +41,13 @@ test.describe('Interactive Workout Drawer & Remove Logged Workout', () => {
       await page.waitForTimeout(300);
     }
 
-    // Navigate to Wellness & Health -> Workouts tab
-    const wellnessNav = page.getByRole('button', { name: /Wellness/i }).first();
-    await wellnessNav.click();
+    // Navigate to Wellness & Health -> Workouts tab (desktop header or mobile bottom nav)
+    const desktopWellness = page.getByTestId('section-wellness');
+    if (await desktopWellness.isVisible().catch(() => false)) {
+      await desktopWellness.click();
+    } else {
+      await page.locator('nav button:has-text("Wellness"), button:has-text("Wellness")').last().click();
+    }
     await page.waitForTimeout(300);
 
     const workoutsTab = page.getByRole('button', { name: /Workouts/i }).first();

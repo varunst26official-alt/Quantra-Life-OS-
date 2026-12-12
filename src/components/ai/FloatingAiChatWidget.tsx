@@ -145,7 +145,7 @@ export const FloatingAiChatWidget: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ delay: 0.5 }}
             onClick={toggleFloatingChat}
-            className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#e8dfcf] text-xs font-semibold text-slate-800 shadow-lg shadow-black/5 hover:border-[#9e783e] hover:text-[#9e783e] cursor-pointer backdrop-blur-md transition-all group"
+            className="hidden lg:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#e8dfcf] text-xs font-semibold text-slate-800 shadow-lg shadow-black/5 hover:border-[#9e783e] hover:text-[#9e783e] cursor-pointer backdrop-blur-md transition-all group"
           >
             <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>

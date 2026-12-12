@@ -307,7 +307,7 @@ export const FloatingDailyPlanWidget: React.FC = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.5 }}
             onClick={() => setIsOpen(true)}
-            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-[#e8e0d1] text-xs font-bold text-slate-800 shadow-xl shadow-black/5 hover:border-[#a47b3c] hover:text-[#a47b3c] cursor-pointer backdrop-blur-md transition-all group"
+            className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-[#e8e0d1] text-xs font-bold text-slate-800 shadow-xl shadow-black/5 hover:border-[#a47b3c] hover:text-[#a47b3c] cursor-pointer backdrop-blur-md transition-all group"
           >
             <span className="flex h-2 w-2 rounded-full bg-[#a47b3c] animate-ping" />
             <span>
@@ -321,7 +321,7 @@ export const FloatingDailyPlanWidget: React.FC = () => {
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.94 }}
             onClick={() => setIsOpen(true)}
-            className="h-11 w-11 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#17365d] via-[#244b7a] to-[#a47b3c] text-white shadow-xl shadow-[#17365d]/30 flex items-center justify-center border-2 border-white/60 hover:shadow-2xl transition-all cursor-pointer relative group"
+            className="h-11 w-11 sm:h-14 sm:w-14 rounded-full bg-[#17365d] bg-gradient-to-tr from-[#17365d] via-[#244b7a] to-[#a47b3c] text-white shadow-xl shadow-[#17365d]/30 flex items-center justify-center border-2 border-white/60 hover:shadow-2xl transition-all cursor-pointer relative group"
             title="Today's Workout & Localized Meal Protocol"
           >
             <div className="relative">

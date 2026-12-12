@@ -331,6 +331,7 @@ export const WellnessWorkspace: React.FC = () => {
   // Custom / Prescribed Exercise Override Name (when loaded from Today's Plan)
   const [customExerciseName, setCustomExerciseName] = useState<string | null>(null);
   const [activeDrawerExercise, setActiveDrawerExercise] = useState<ExerciseItem | null>(null);
+  const [expandedGuides, setExpandedGuides] = useState<Record<number, boolean>>({});
 
   // Selected Day for Weekly Workout Plan Viewer (defaults to Today)
   const todayDayIndex = new Date().getDay();
@@ -513,6 +514,17 @@ export const WellnessWorkspace: React.FC = () => {
     if (lower.includes('bike')) return EXERCISE_CATALOG.find((e) => e.id === 'stationary_bike') || EXERCISE_CATALOG[0];
     if (lower.includes('push-up') || lower.includes('squat') || lower.includes('lunge') || lower.includes('plank')) return EXERCISE_CATALOG.find((e) => e.id === 'floor_pushup') || EXERCISE_CATALOG[0];
     return EXERCISE_CATALOG[0];
+  };
+
+  const inferExerciseMuscleGroup = (name: string): string => {
+    const lower = name.toLowerCase();
+    if (lower.includes('face pull') || lower.includes('rear delt') || lower.includes('lateral raise') || lower.includes('shoulder') || lower.includes('overhead') || lower.includes('military') || lower.includes('pike') || lower.includes('y-t-w') || lower.includes('snow angel')) return 'Shoulders';
+    if (lower.includes('squat') || lower.includes('lunge') || lower.includes('deadlift') || lower.includes('rdl') || lower.includes('leg ') || lower.includes('glute') || lower.includes('hip thrust') || lower.includes('calf') || lower.includes('step-up')) return 'Legs';
+    if (lower.includes('pulldown') || lower.includes('pull-up') || lower.includes('pullup') || lower.includes('superman') || lower.includes('dead hang') || /\brows?\b/.test(lower)) return 'Back';
+    if (lower.includes('curl') || lower.includes('tricep') || lower.includes('skull crusher')) return 'Arms';
+    if (lower.includes('plank') || lower.includes('deadbug') || lower.includes('hollow') || lower.includes('bird-dog') || lower.includes('leg / knee raise')) return 'Core';
+    if (lower.includes('bench') || lower.includes('chest') || lower.includes('push-up') || lower.includes('pushup') || lower.includes('fly') || lower.includes('hex press')) return 'Chest';
+    return matchCatalogExercise(name).muscleGroup;
   };
 
   const parseNumericReps = (repsStr: string): number => {
@@ -700,7 +712,7 @@ export const WellnessWorkspace: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       {/* Toast Notification */}
       <AnimatePresence>
         {toastMsg && (
@@ -1372,15 +1384,27 @@ export const WellnessWorkspace: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="rounded-xl bg-[#faf8f5] border border-[#e8e0d1]/70 px-3 py-2 space-y-1">
-                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#243047]">
-                          How to do it
-                        </div>
-                        <ol className="list-decimal list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
-                          {guide.howTo.map((step, stepIdx) => (
-                            <li key={stepIdx}>{step}</li>
-                          ))}
-                        </ol>
+                      <div className="rounded-xl bg-[#faf8f5] border border-[#e8e0d1]/70 px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedGuides((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                          }}
+                          className="w-full flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#243047] cursor-pointer"
+                        >
+                          <span>How to do it ({guide.howTo.length} steps)</span>
+                          <span className="text-[#d45b73]">
+                            {expandedGuides[idx] ? 'Hide ▴' : 'Show ▾'}
+                          </span>
+                        </button>
+                        {expandedGuides[idx] && (
+                          <ol className="mt-1.5 list-decimal list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
+                            {guide.howTo.map((step, stepIdx) => (
+                              <li key={stepIdx}>{step}</li>
+                            ))}
+                          </ol>
+                        )}
                       </div>
                     </div>
                   );
@@ -1825,7 +1849,7 @@ export const WellnessWorkspace: React.FC = () => {
                 type="button"
                 data-testid="log-cardio-btn"
                 onClick={handleLogCardioSession}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#17365d] to-[#244b7a] hover:from-[#122b4a] hover:to-[#1d3d64] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#17365d] bg-gradient-to-r from-[#17365d] to-[#244b7a] hover:from-[#122b4a] hover:to-[#1d3d64] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-amber-300" />
                 <span>Log Cardio Session</span>
@@ -2154,7 +2178,7 @@ export const WellnessWorkspace: React.FC = () => {
         exercise={activeDrawerExercise}
         muscleGroup={
           activeDrawerExercise
-            ? matchCatalogExercise(activeDrawerExercise.name).muscleGroup
+            ? inferExerciseMuscleGroup(activeDrawerExercise.name)
             : 'Full Body'
         }
         defaultWeightKg={currentWeight}
