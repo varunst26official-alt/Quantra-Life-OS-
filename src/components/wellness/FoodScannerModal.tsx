@@ -571,7 +571,7 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
         {mode === 'PHOTO' && (
           <div className="space-y-4">
             <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              Upload or capture a meal photo. Images are sent only for analysis and are not permanently stored. Photo nutrition values are <strong>estimates</strong>—verify portions before saving.
+              <strong>100% On-Device AI Vision:</strong> Runs locally inside the app (no API key or external AI server needed; photos never leave your device). Photo nutrition values are <strong>estimates</strong>—verify portions before saving.
             </p>
 
             <div className="flex flex-wrap gap-2">
