@@ -22,7 +22,11 @@ import {
   parseCasTextContent,
   ParsedDematHolding,
 } from '@/services/casStatementService';
-import { parseBankStatementCsv } from '@/services/bankStatementService';
+import {
+  parseBankStatementCsv,
+  parseBankStatementPdfText,
+  validateAndDeduplicateStatementTransactions,
+} from '@/services/bankStatementService';
 import {
   SAMPLE_GPAY_TRANSACTIONS,
   SAMPLE_GPAY_SUMMARY,
@@ -311,14 +315,40 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
         return;
       }
 
+      const financeState = useFinanceStore.getState();
+      const existingTxns = [
+        ...(financeState.expenses || []),
+        ...(financeState.incomes || []),
+      ];
+
       if (isGooglePayStatement(extractedText)) {
         runSimulatedScan('bank', () => {
           const { transactions, summary } = parseGooglePayStatement(extractedText);
-          setParsedExpenses(transactions);
+          const report = validateAndDeduplicateStatementTransactions(
+            transactions,
+            existingTxns,
+            'Google Pay UPI'
+          );
+          setParsedExpenses(report.validTransactions);
           setParsedHoldings([]);
-          setSelectedIds(new Set(transactions.map((t) => t.id)));
+          // Exclude self-transfers from default selection so internal transfers aren't double-counted as expenses
+          setSelectedIds(
+            new Set(
+              report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id)
+            )
+          );
+          const extraParts: string[] = [];
+          if (report.duplicatesRemoved > 0) {
+            extraParts.push(`${report.duplicatesRemoved} duplicate(s) skipped`);
+          }
+          if (report.selfTransfersCount > 0) {
+            extraParts.push(`${report.selfTransfersCount} self-transfer(s) deselected`);
+          }
+          if (summary.reconciliationMatchPct !== undefined) {
+            extraParts.push(`${summary.reconciliationMatchPct}% reconciled`);
+          }
           setSuccessMessage(
-            `🎉 Parsed ${transactions.length} Google Pay UPI transactions (Sent: ₹${summary.totalSent.toLocaleString('en-IN')}, Received: ₹${summary.totalReceived.toLocaleString('en-IN')})!`
+            `🎉 Parsed ${report.validTransactions.length} Google Pay UPI transactions (Sent: ₹${summary.totalSent.toLocaleString('en-IN')}, Received: ₹${summary.totalReceived.toLocaleString('en-IN')})${extraParts.length ? ` · ${extraParts.join(', ')}` : ''}!`
           );
           setCachedPdf(null);
         });
@@ -335,24 +365,40 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
             setCachedPdf(null);
           });
         } else {
-          // Attempt bank statement lines
-          const bankTxns = parseBankStatementCsv(extractedText);
-          if (bankTxns.length > 0) {
+          // Attempt PhonePe / Paytm / Indian Bank Statement PDF parsing + CSV fallback
+          const rawBankTxns = parseBankStatementPdfText(extractedText);
+          const fallbackCsvTxns =
+            rawBankTxns.length > 0 ? rawBankTxns : parseBankStatementCsv(extractedText);
+          const report = validateAndDeduplicateStatementTransactions(
+            fallbackCsvTxns,
+            existingTxns,
+            fileName
+          );
+          if (report.validTransactions.length > 0) {
             runSimulatedScan('bank', () => {
-              setParsedExpenses(bankTxns);
+              setParsedExpenses(report.validTransactions);
               setParsedHoldings([]);
-              setSelectedIds(new Set(bankTxns.map((t) => t.id)));
-              setSuccessMessage(`Parsed ${bankTxns.length} bank transactions from ${fileName}!`);
+              setSelectedIds(
+                new Set(
+                  report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id)
+                )
+              );
+              const dupNote =
+                report.duplicatesRemoved > 0
+                  ? ` (${report.duplicatesRemoved} duplicate(s) skipped)`
+                  : '';
+              setSuccessMessage(
+                `Parsed ${report.validTransactions.length} validated transactions from ${fileName}${dupNote}!`
+              );
               setCachedPdf(null);
             });
           } else {
-            runSimulatedScan('demat', () => {
-              setParsedHoldings(SAMPLE_CAS_DEMAT_PORTFOLIO);
-              setParsedExpenses([]);
-              setSelectedIds(new Set(SAMPLE_CAS_DEMAT_PORTFOLIO.map((h) => h.id)));
-              setSuccessMessage(`Extracted statement data from ${fileName}`);
-              setCachedPdf(null);
-            });
+            alert(
+              report.duplicatesRemoved > 0
+                ? `All ${report.duplicatesRemoved} transactions in ${fileName} are already imported (duplicates skipped).`
+                : `No valid transactions or Demat holdings found in ${fileName}. Supported formats: Google Pay, PhonePe, Paytm, Bank Statement PDF/CSV (HDFC, SBI, ICICI, Axis, Kotak, Union Bank), and CDSL/NSDL CAS.`
+            );
+            setCachedPdf(null);
           }
         }
       }
@@ -392,8 +438,9 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
       bufferReader.onload = async (event) => {
         const buffer = event.target?.result as ArrayBuffer;
         if (!buffer) return;
-        setCachedPdf({ buffer, fileName: file.name });
-        await processPdfBuffer(buffer, file.name, casPanInput);
+        const safeCopy = buffer.slice(0);
+        setCachedPdf({ buffer: safeCopy, fileName: file.name });
+        await processPdfBuffer(safeCopy.slice(0), file.name, casPanInput);
       };
       bufferReader.readAsArrayBuffer(file);
       return;
@@ -568,7 +615,7 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
           paymentMethod: item.paymentMethod,
           frequency: 'ONE_TIME' as const,
           date: normalizeDateToISO(item.date),
-          notes: `Auto-Ingested via Quantra Engine (${item.accountRef || 'UPI'})`,
+          notes: `Auto-Ingested via Quantra Engine (${item.accountRef || 'UPI'})${item.referenceId ? ` | UPI:${item.referenceId}` : ''}`,
         }));
         const added = addExpensesBatch(expensePayloads);
         count += added;

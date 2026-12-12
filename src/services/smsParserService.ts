@@ -5,6 +5,7 @@
  */
 
 import { ExpenseCategory, PaymentMethod } from '@/types/finance';
+import { classifyTransactionSync } from './localTxnClassifier';
 
 export interface ParsedTransactionResult {
   id: string;
@@ -19,6 +20,9 @@ export interface ParsedTransactionResult {
   confidence: number; // 0 - 100
   sourceApp?: string;
   isDuplicate?: boolean;
+  referenceId?: string;
+  isSelfTransfer?: boolean;
+  isInvestment?: boolean;
 }
 
 // Category keyword mappings for Indian retail & online commerce
@@ -162,17 +166,22 @@ export function parseFinancialSms(smsText: string): ParsedTransactionResult | nu
     accountRef = `A/c ${accMatch[1]}`;
   }
 
-  // 6. Categorization
-  const merchantLower = merchant.toLowerCase();
-  let category: ExpenseCategory = 'OTHER_EXPENSE';
-
-  for (const [kw, cat] of Object.entries(CATEGORY_MAP)) {
-    if (merchantLower.includes(kw) || clean.toLowerCase().includes(kw)) {
-      category = cat;
-      confidence = Math.min(confidence + 10, 99);
-      break;
+  // 6. Categorization via on-device ML classifier (+ keyword fallback)
+  const classified = classifyTransactionSync(
+    clean,
+    merchant !== 'Unknown Merchant' ? merchant : undefined
+  );
+  let category: ExpenseCategory = classified.category;
+  if (category === 'OTHER_EXPENSE') {
+    const merchantLower = merchant.toLowerCase();
+    for (const [kw, cat] of Object.entries(CATEGORY_MAP)) {
+      if (merchantLower.includes(kw) || clean.toLowerCase().includes(kw)) {
+        category = cat;
+        break;
+      }
     }
   }
+  confidence = Math.min(Math.round((confidence + classified.confidence) / 2), 99);
 
   // Default to today's ISO date
   const date = new Date().toISOString().split('T')[0];
@@ -188,6 +197,8 @@ export function parseFinancialSms(smsText: string): ParsedTransactionResult | nu
     accountRef,
     date,
     confidence,
+    isSelfTransfer: classified.isSelfTransfer,
+    isInvestment: classified.isInvestment,
   };
 }
 
