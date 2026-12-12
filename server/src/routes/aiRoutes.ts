@@ -320,7 +320,7 @@ aiRoutes.post('/copilot', (req: Request, res: Response) => {
 
 /**
  * 5. GET /api/ai/nutrition/barcode/:code
- * Secondary USDA FoodData Central lookup (API key kept strictly on backend)
+ * Secondary FatSecret Platform API & USDA FoodData Central lookup (API keys kept strictly on backend)
  */
 aiRoutes.get('/nutrition/barcode/:code', async (req: Request, res: Response) => {
   const code = String(req.params.code || '').trim();
@@ -329,6 +329,74 @@ aiRoutes.get('/nutrition/barcode/:code', async (req: Request, res: Response) => 
     return;
   }
 
+  // 1. FatSecret Platform API (if FATSECRET_CLIENT_ID & FATSECRET_CLIENT_SECRET are configured)
+  const fsId = process.env.FATSECRET_CLIENT_ID;
+  const fsSecret = process.env.FATSECRET_CLIENT_SECRET;
+  if (fsId && fsSecret) {
+    try {
+      const authHeader = Buffer.from(`${fsId}:${fsSecret}`).toString('base64');
+      const tokenRes = await fetch('https://oauth.fatsecret.com/connect/token', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'grant_type=client_credentials&scope=basic%20barcode',
+      });
+      if (tokenRes.ok) {
+        const tokenJson: any = await tokenRes.json();
+        const accessToken = tokenJson?.access_token;
+        if (accessToken) {
+          const idRes = await fetch(
+            `https://platform.fatsecret.com/rest/food/barcode/find-by-id/v1?barcode=${encodeURIComponent(code)}&format=json`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+          if (idRes.ok) {
+            const idJson: any = await idRes.json();
+            const foodId = idJson?.food_id?.value;
+            if (foodId) {
+              const foodRes = await fetch(
+                `https://platform.fatsecret.com/rest/food/v4?food_id=${encodeURIComponent(foodId)}&format=json`,
+                { headers: { Authorization: `Bearer ${accessToken}` } }
+              );
+              if (foodRes.ok) {
+                const foodJson: any = await foodRes.json();
+                const food = foodJson?.food;
+                const serv = Array.isArray(food?.servings?.serving)
+                  ? food.servings.serving[0]
+                  : food?.servings?.serving;
+                if (food && serv) {
+                  res.json({
+                    success: true,
+                    data: {
+                      found: true,
+                      barcode: code,
+                      productName: food.food_name || `Product #${code}`,
+                      brand: food.brand_name || undefined,
+                      servingSizeLabel: serv.serving_description || '1 serving',
+                      perServing: {
+                        calories: Math.round(Number(serv.calories) || 0),
+                        proteinGrams: Math.round((Number(serv.protein) || 0) * 10) / 10,
+                        carbsGrams: Math.round((Number(serv.carbohydrate) || 0) * 10) / 10,
+                        fatGrams: Math.round((Number(serv.fat) || 0) * 10) / 10,
+                        fiberGrams: serv.fiber != null ? Math.round(Number(serv.fiber) * 10) / 10 : undefined,
+                      },
+                      nutritionSource: 'FatSecret',
+                    },
+                  });
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // fall through to USDA
+    }
+  }
+
+  // 2. USDA FoodData Central (if USDA_FDC_API_KEY is configured)
   const apiKey = process.env.USDA_FDC_API_KEY;
   if (!apiKey) {
     res.json({ success: true, data: { found: false, barcode: code } });

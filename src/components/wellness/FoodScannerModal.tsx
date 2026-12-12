@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Camera,
   ScanBarcode,
@@ -123,6 +124,13 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
     const res = await lookupBarcodeOnline(code);
     setBarcodeResult(res);
     if (res.found) {
+      if (res.incompleteNutrition) {
+        setManualPkgName(res.productName || '');
+        setManualPkgCal(0);
+        setManualPkgProt(0);
+        setManualPkgCarb(0);
+        setManualPkgFat(0);
+      }
       if (res.perServing && res.servingSizeGrams) {
         setUseServingMode(false);
         setConsumedGrams(res.servingSizeGrams);
@@ -247,13 +255,31 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Scan Food Photo or Barcode"
-    >
-      <div className="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Scan Food Photo or Barcode"
+        onClick={() => {
+          stopCamera();
+          onClose();
+        }}
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 56, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 56, scale: 0.98 }}
+          transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+          onClick={(e) => e.stopPropagation()}
+          className="bg-white w-full sm:max-w-2xl h-[96dvh] sm:h-auto sm:min-h-[78vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        >
+          <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto mt-2.5 sm:hidden shrink-0" />
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 pb-safe-bottom">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <button
@@ -345,10 +371,18 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
             </div>
 
             {cameraActive && (
-              <div className="rounded-2xl overflow-hidden bg-black aspect-video relative">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-2xl overflow-hidden bg-black aspect-video relative border border-slate-800"
+              >
                 <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
-                <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-emerald-400/80" />
-              </div>
+                <motion.div
+                  animate={{ y: [-32, 32, -32] }}
+                  transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+                  className="absolute inset-x-8 top-1/2 h-0.5 bg-emerald-400 shadow-[0_0_12px_#34d399]"
+                />
+              </motion.div>
             )}
 
             {cameraError && (
@@ -381,9 +415,73 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                 </div>
 
                 {barcodeResult.incompleteNutrition ? (
-                  <p className="text-xs text-amber-700">
-                    Nutrition data on this product is incomplete. Please enter package values manually.
-                  </p>
+                  <div className="space-y-2.5 text-xs">
+                    <p className="text-amber-800 font-semibold">
+                      Product identified via {barcodeResult.nutritionSource}, but nutrition label numbers are missing. Enter the package calories &amp; macros below:
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Product Name"
+                        value={manualPkgName}
+                        onChange={(e) => setManualPkgName(e.target.value)}
+                        className="col-span-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Calories (kcal)"
+                        value={manualPkgCal || ''}
+                        onChange={(e) => setManualPkgCal(Number(e.target.value))}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Protein (g)"
+                        value={manualPkgProt || ''}
+                        onChange={(e) => setManualPkgProt(Number(e.target.value))}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Carbs (g)"
+                        value={manualPkgCarb || ''}
+                        onChange={(e) => setManualPkgCarb(Number(e.target.value))}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Fat (g)"
+                        value={manualPkgFat || ''}
+                        onChange={(e) => setManualPkgFat(Number(e.target.value))}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!manualPkgName.trim()) return;
+                        onSaveMeals([
+                          {
+                            mealType,
+                            name: manualPkgName.trim(),
+                            calories: Math.max(0, manualPkgCal),
+                            proteinGrams: Math.max(0, manualPkgProt),
+                            carbsGrams: Math.max(0, manualPkgCarb),
+                            fatGrams: Math.max(0, manualPkgFat),
+                            sourceType: 'BARCODE',
+                            nutritionSource: `${barcodeResult.nutritionSource || 'Barcode'} + Package Label`,
+                            verificationStatus: 'VERIFIED',
+                            barcode: barcodeResult.barcode,
+                            brand: barcodeResult.brand,
+                          },
+                        ]);
+                        onClose();
+                      }}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                    >
+                      Save {manualPkgName || 'Product'} to {mealType}
+                    </button>
+                  </div>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -730,7 +828,9 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
             )}
           </div>
         )}
-      </div>
-    </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 };

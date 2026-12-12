@@ -504,52 +504,104 @@ export async function lookupBarcodeOnline(barcode: string): Promise<BarcodeProdu
   if (cached) return cached;
 
   const candidatesToTry = [cleaned];
-  // If user typed 12 digits starting with 901... (dropped leading '8' from Indian 890... EAN-13)
+  // If user typed 12 digits starting with 90... (dropped leading '8' from Indian 890... EAN-13)
   if (/^90\d{10}$/.test(cleaned)) {
     candidatesToTry.push(`8${cleaned}`);
   }
 
-  for (const candidateCode of candidatesToTry) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(candidateCode)}.json`,
-        { signal: controller.signal }
-      );
-      clearTimeout(timer);
+  // Step 1-3: Open Food Facts (World & India) + Open Products Facts (100% open-source, keyless)
+  const openEndpoints = [
+    { base: 'https://world.openfoodfacts.org/api/v2/product', source: 'Open Food Facts' },
+    { base: 'https://in.openfoodfacts.org/api/v2/product', source: 'Open Food Facts (India)' },
+    { base: 'https://world.openproductsfacts.org/api/v2/product', source: 'Open Products Facts' },
+  ];
 
-      if (res.ok) {
-        const json = await res.json();
-        const parsed = parseOpenFoodFactsProduct(json, candidateCode);
-        if (parsed.found) {
-          writeCachedBarcode(cleaned, parsed);
-          return parsed;
+  let bestPartialResult: BarcodeProductResult | null = null;
+
+  for (const candidateCode of candidatesToTry) {
+    for (const ep of openEndpoints) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        const res = await fetch(`${ep.base}/${encodeURIComponent(candidateCode)}.json`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+
+        if (res.ok) {
+          const json = await res.json();
+          const parsed = parseOpenFoodFactsProduct(json, candidateCode);
+          if (parsed.found) {
+            parsed.nutritionSource = ep.source;
+            if (!parsed.incompleteNutrition) {
+              writeCachedBarcode(cleaned, parsed);
+              return parsed;
+            }
+            if (!bestPartialResult) bestPartialResult = parsed;
+          }
         }
+      } catch {
+        // try next endpoint
       }
-    } catch {
-      // fall through
     }
   }
 
-  // Secondary backend lookup (USDA FoodData Central if configured on server)
-  try {
-    const res = await fetch(`/api/ai/nutrition/barcode/${encodeURIComponent(cleaned)}`);
-    if (res.ok) {
-      const json = await res.json();
-      if (json?.success && json?.data?.found) {
-        writeCachedBarcode(cleaned, json.data);
-        return json.data;
+  // Step 4: Backend secondary lookup (FatSecret / USDA FoodData Central if configured)
+  for (const candidateCode of candidatesToTry) {
+    try {
+      const res = await fetch(`/api/ai/nutrition/barcode/${encodeURIComponent(candidateCode)}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success && json?.data?.found) {
+          writeCachedBarcode(cleaned, json.data);
+          return json.data;
+        }
       }
+    } catch {
+      // ignore
     }
-  } catch {
-    // ignore
+  }
+
+  // Step 5: UPCitemdb free trial lookup (keyless, returns product name/brand/image)
+  for (const candidateCode of candidatesToTry) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(
+        `https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(candidateCode)}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const json: any = await res.json();
+        const item = json?.items?.[0];
+        if (item?.title) {
+          const upcResult: BarcodeProductResult = {
+            found: true,
+            barcode: candidateCode,
+            productName: String(item.title),
+            brand: item.brand ? String(item.brand) : undefined,
+            imageUrl: Array.isArray(item.images) ? item.images[0] : undefined,
+            nutritionSource: 'UPCitemdb',
+            incompleteNutrition: true,
+          };
+          if (!bestPartialResult) bestPartialResult = upcResult;
+          break;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (bestPartialResult) {
+    return bestPartialResult;
   }
 
   return {
     found: false,
     barcode: cleaned,
     errorMessage:
-      'Product not found in Open Food Facts or lookup service was unreachable. Enter the nutrition facts from the package manually.',
+      'Product not found in Open Food Facts, Open Products Facts, or UPCitemdb. Enter the nutrition facts from the package manually.',
   };
 }
