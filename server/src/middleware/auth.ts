@@ -1,8 +1,19 @@
 import type { Request, Response, NextFunction } from 'express';
+import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { queryOne } from '../db/database.ts';
 
-export const JWT_SECRET = process.env.JWT_SECRET || 'finpulse-super-secret-key-2026-production';
+function resolveJwtSecret(): string {
+  const configured = process.env.JWT_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable is required in production.');
+  }
+  console.warn('[Auth] JWT_SECRET not set; using ephemeral development secret.');
+  return randomBytes(32).toString('hex');
+}
+
+export const JWT_SECRET = resolveJwtSecret();
 
 export interface AuthenticatedUser {
   id: string;

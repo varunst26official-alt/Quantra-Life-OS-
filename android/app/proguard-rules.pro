@@ -18,4 +18,11 @@
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Capacitor custom plugins and Google Play Services auth classes
+-keep class app.lifeos.commandcentre.** { *; }
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
+-keep class com.google.android.gms.auth.** { *; }
+-dontwarn com.google.android.gms.**

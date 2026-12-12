@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useFinanceStore } from '@/stores/financeStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useLifeOSStore } from '@/stores/lifeosStore';
@@ -6,14 +6,13 @@ import { usePreferencesStore } from '@/stores/preferencesStore';
 import { initUserStorageAutoSave, loadUserScopedData } from '@/services/userStorage';
 import { consumeGoogleOAuthHashIfPresent } from '@/services/googleDriveStorage';
 import { initModalBackSystem, syncSectionWithUrl } from '@/services/modalBackHandler';
+import { initErrorTelemetry } from '@/services/errorTelemetry';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { PrivacyTermsModal } from '@/components/legal/PrivacyTermsModal';
 import { LifeOSHeader } from '@/components/layout/LifeOSHeader';
 import { SectionSwitcher } from '@/components/layout/SectionSwitcher';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { LifeOverviewWorkspace } from '@/components/overview/LifeOverviewWorkspace';
-import { FinanceWorkspace } from '@/components/finance/FinanceWorkspace';
-import { WellnessWorkspace } from '@/components/wellness/WellnessWorkspace';
-import { UnifiedOperationsWorkspace } from '@/components/operations/UnifiedOperationsWorkspace';
-import { ApplicationAdminWorkspace } from '@/components/admin/ApplicationAdminWorkspace';
 import { AdaptiveBlueprintModal } from '@/components/adaptive/AdaptiveBlueprintModal';
 import { AddTransactionModal } from '@/components/transactions/AddTransactionModal';
 import { FloatingAiChatWidget } from '@/components/ai/FloatingAiChatWidget';
@@ -24,13 +23,32 @@ import { DemoAuthModal } from '@/components/auth/DemoAuthModal';
 import { DemoModeBanner } from '@/components/layout/DemoModeBanner';
 import { motion, AnimatePresence } from 'framer-motion';
 
+const FinanceWorkspace = lazy(() =>
+  import('@/components/finance/FinanceWorkspace').then((m) => ({ default: m.FinanceWorkspace }))
+);
+const WellnessWorkspace = lazy(() =>
+  import('@/components/wellness/WellnessWorkspace').then((m) => ({ default: m.WellnessWorkspace }))
+);
+const UnifiedOperationsWorkspace = lazy(() =>
+  import('@/components/operations/UnifiedOperationsWorkspace').then((m) => ({
+    default: m.UnifiedOperationsWorkspace,
+  }))
+);
+const ApplicationAdminWorkspace = lazy(() =>
+  import('@/components/admin/ApplicationAdminWorkspace').then((m) => ({
+    default: m.ApplicationAdminWorkspace,
+  }))
+);
+
 export function App() {
   const { syncWithBackend } = useFinanceStore();
   const { isAuthenticated, user } = useAuthStore();
   const { currentSection, fetchLifeOSData } = useLifeOSStore();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 
   useEffect(() => {
+    initErrorTelemetry();
     initModalBackSystem();
     initUserStorageAutoSave();
     void consumeGoogleOAuthHashIfPresent().then((res) => {
@@ -56,11 +74,16 @@ export function App() {
 
   // If user is not authenticated, show the customer Login / Register screen
   if (!isAuthenticated || !user) {
-    return <AuthScreen />;
+    return (
+      <ErrorBoundary>
+        <AuthScreen />
+      </ErrorBoundary>
+    );
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f6fa] text-[#243047] flex flex-col font-sans selection:bg-[#a47b3c] selection:text-white">
+    <ErrorBoundary>
+      <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f6fa] text-[#243047] flex flex-col font-sans selection:bg-[#a47b3c] selection:text-white">
       {/* 0. Demo Mode Read-Only Banner */}
       <DemoModeBanner />
 
@@ -88,42 +111,59 @@ export function App() {
 
             {/* Workspace 2: Financial Portfolio (Holdings, Debts, Insurance, Ledger, Goals) */}
             {currentSection === 'finance' && (
-              <FinanceWorkspace
-                onOpenAddTradeModal={() => setIsAddModalOpen(true)}
-              />
+              <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading Finance workspace...</div>}>
+                <FinanceWorkspace
+                  onOpenAddTradeModal={() => setIsAddModalOpen(true)}
+                />
+              </Suspense>
             )}
 
             {/* Workspace 3: Fitness & Wellness (BMI Calculator, Workouts, Food, Water) */}
-            {currentSection === 'wellness' && <WellnessWorkspace />}
+            {currentSection === 'wellness' && (
+              <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading Wellness workspace...</div>}>
+                <WellnessWorkspace />
+              </Suspense>
+            )}
 
             {/* Unified Operations Workspace: Combines Tasks, Career & Life Admin */}
             {(currentSection === 'productivity' ||
               currentSection === 'learning' ||
               currentSection === 'lifeadmin') && (
-              <UnifiedOperationsWorkspace
-                initialSubTab={
-                  currentSection === 'learning'
-                    ? 'career'
-                    : currentSection === 'lifeadmin'
-                    ? 'admin'
-                    : 'tasks'
-                }
-              />
+              <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading Operations workspace...</div>}>
+                <UnifiedOperationsWorkspace
+                  initialSubTab={
+                    currentSection === 'learning'
+                      ? 'career'
+                      : currentSection === 'lifeadmin'
+                      ? 'admin'
+                      : 'tasks'
+                  }
+                />
+              </Suspense>
             )}
 
             {/* Workspace 8: Application Admin & Platform Governance (Strict Super Admin Gate) */}
             {currentSection === 'appadmin' && user?.email?.toLowerCase().trim() === 'admin@quantra.io' && (
-              <ApplicationAdminWorkspace />
+              <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading Admin workspace...</div>}>
+                <ApplicationAdminWorkspace />
+              </Suspense>
             )}
           </motion.div>
         </AnimatePresence>
       </main>
 
       {/* 4. Footer */}
-      <footer className="text-center text-[#6f7c91] text-xs py-8 border-t border-[#e4e9f1] bg-white/50">
+      <footer className="text-center text-[#6f7c91] text-xs py-8 border-t border-[#e4e9f1] bg-white/50 space-y-2">
         <p>
           LifeOS · Personal Life Command Centre. Connected cross-module workspaces backed by persistent SQLite engine.
         </p>
+        <button
+          type="button"
+          onClick={() => setIsPrivacyOpen(true)}
+          className="text-[11px] font-bold text-[#17365d] hover:underline cursor-pointer"
+        >
+          Privacy Policy &amp; Terms of Service
+        </button>
       </footer>
 
       {/* 5. Mobile Native Bottom Navigation Bar */}
@@ -139,7 +179,12 @@ export function App() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
       />
-    </div>
+      <PrivacyTermsModal
+        isOpen={isPrivacyOpen}
+        onClose={() => setIsPrivacyOpen(false)}
+      />
+      </div>
+    </ErrorBoundary>
   );
 }
 
