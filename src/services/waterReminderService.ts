@@ -7,19 +7,41 @@ export interface WaterReminderSettings {
   intervalMinutes: 45 | 60 | 90 | 120 | 180;
   startHour: number; // 0..23
   endHour: number;   // 1..24
+  anytime: boolean;  // true = 24/7, false = startHour..endHour
 }
 
 const WATER_REMINDER_KEY = 'quantra_water_reminders_v1';
+const WATER_NEXT_AT_KEY = 'quantra_water_next_at_v1';
+const WATER_CHANNEL_ID = 'quantra_hydration';
 const WATER_NOTIF_IDS = Array.from({ length: 24 }, (_, i) => 3001 + i);
 
 const DEFAULT_WATER_SETTINGS: WaterReminderSettings = {
   enabled: false,
   intervalMinutes: 60,
-  startHour: 8,
+  startHour: 7,
   endHour: 22,
+  anytime: true,
 };
 
 let activeWebTimer: number | null = null;
+let channelInitialized = false;
+
+async function ensureHydrationChannel(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || channelInitialized) return;
+  try {
+    await LocalNotifications.createChannel({
+      id: WATER_CHANNEL_ID,
+      name: 'Hydration Reminders',
+      description: 'Periodic water intake reminders to hit your daily hydration target',
+      importance: 4, // HIGH
+      visibility: 1, // PUBLIC
+      vibration: true,
+    });
+    channelInitialized = true;
+  } catch {
+    // Older Android / webview fallback
+  }
+}
 
 export function getWaterReminderSettings(): WaterReminderSettings {
   if (typeof window === 'undefined') return DEFAULT_WATER_SETTINGS;
@@ -35,11 +57,12 @@ export function getWaterReminderSettings(): WaterReminderSettings {
       startHour:
         typeof parsed.startHour === 'number' && parsed.startHour >= 0 && parsed.startHour <= 23
           ? parsed.startHour
-          : 8,
+          : 7,
       endHour:
         typeof parsed.endHour === 'number' && parsed.endHour >= 1 && parsed.endHour <= 24
           ? parsed.endHour
           : 22,
+      anytime: typeof parsed.anytime === 'boolean' ? parsed.anytime : true,
     };
   } catch {
     return DEFAULT_WATER_SETTINGS;
@@ -55,15 +78,42 @@ export function saveWaterReminderSettings(settings: WaterReminderSettings): void
   }
 }
 
+export function getNextWaterReminderTimestamp(): number | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(WATER_NEXT_AT_KEY);
+    if (!raw) return null;
+    const ts = Number(raw);
+    return Number.isFinite(ts) && ts > Date.now() ? ts : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveNextWaterReminderTimestamp(ts: number | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (ts === null) {
+      window.localStorage.removeItem(WATER_NEXT_AT_KEY);
+    } else {
+      window.localStorage.setItem(WATER_NEXT_AT_KEY, String(ts));
+    }
+  } catch {
+    // Ignore
+  }
+}
+
 export async function cancelWaterReminders(): Promise<void> {
   if (activeWebTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(activeWebTimer);
     window.clearInterval(activeWebTimer);
     activeWebTimer = null;
   }
+  saveNextWaterReminderTimestamp(null);
   if (Capacitor.isNativePlatform()) {
     try {
       await LocalNotifications.cancel({
-        notifications: WATER_NOTIF_IDS.map((id) => ({ id })),
+        notifications: [...WATER_NOTIF_IDS, 3099].map((id) => ({ id })),
       });
     } catch {
       // Ignore native cancel failures
@@ -83,7 +133,33 @@ export async function triggerWaterReminderNotification(
 
   onInAppToast?.(`💧 ${body}`);
 
-  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await ensureHydrationChannel();
+      const perm = await LocalNotifications.checkPermissions();
+      const granted =
+        perm.display === 'granted' ||
+        (await LocalNotifications.requestPermissions()).display === 'granted';
+      if (granted) {
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 3099,
+              channelId: WATER_CHANNEL_ID,
+              title: '💧 Quantra Hydration Reminder',
+              body,
+              schedule: {
+                at: new Date(Date.now() + 300),
+                allowWhileIdle: true,
+              },
+            },
+          ],
+        });
+      }
+    } catch {
+      // Ignore native notification errors
+    }
+  } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
     try {
       new Notification('Quantra Hydration Reminder', { body });
     } catch {
@@ -92,46 +168,63 @@ export async function triggerWaterReminderNotification(
   }
 }
 
+function isWithinActiveWindow(date: Date, settings: WaterReminderSettings): boolean {
+  if (settings.anytime) return true;
+  const hour = date.getHours();
+  return hour >= settings.startHour && hour < settings.endHour;
+}
+
 export async function scheduleWaterReminders(
   settings: WaterReminderSettings,
   getWaterState: () => { logged: number; target: number },
-  onInAppToast?: (msg: string) => void
-): Promise<{ permissionGranted: boolean }> {
+  onInAppToast?: (msg: string) => void,
+  options?: { preserveExistingSchedule?: boolean }
+): Promise<{ permissionGranted: boolean; nextAt: number | null }> {
   saveWaterReminderSettings(settings);
-  await cancelWaterReminders();
 
   if (!settings.enabled) {
-    return { permissionGranted: true };
+    await cancelWaterReminders();
+    return { permissionGranted: true, nextAt: null };
   }
 
+  const existingNextAt = options?.preserveExistingSchedule ? getNextWaterReminderTimestamp() : null;
+
+  await cancelWaterReminders();
+
   let permissionGranted = true;
+  const stepMs = settings.intervalMinutes * 60 * 1000;
+  const baseTime = existingNextAt && existingNextAt > Date.now() ? existingNextAt : Date.now() + stepMs;
+  let firstScheduledAt: number | null = null;
 
   if (Capacitor.isNativePlatform()) {
     try {
+      await ensureHydrationChannel();
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== 'granted') {
         const req = await LocalNotifications.requestPermissions();
         permissionGranted = req.display === 'granted';
       }
       if (permissionGranted) {
-        const now = Date.now();
         const notifications = [];
-        const stepMs = settings.intervalMinutes * 60 * 1000;
-        // Schedule upcoming reminders across the active day window (up to 16 slots)
-        for (let i = 1; i <= 16; i++) {
-          const triggerTime = new Date(now + i * stepMs);
-          const hour = triggerTime.getHours();
-          if (hour >= settings.startHour && hour < settings.endHour) {
+        // Schedule up to 24 upcoming reminders (covers 18+ hours at 45m intervals)
+        for (let i = 0; i < 24; i++) {
+          const triggerTime = new Date(baseTime + i * stepMs);
+          if (isWithinActiveWindow(triggerTime, settings)) {
+            if (firstScheduledAt === null) firstScheduledAt = triggerTime.getTime();
             const { logged, target } = getWaterState();
             const remaining = Math.max(0, target - logged);
             notifications.push({
-              id: 3000 + i,
+              id: 3001 + i,
+              channelId: WATER_CHANNEL_ID,
               title: '💧 Hydration Reminder',
               body:
                 remaining > 0
                   ? `Drink 250ml water — ${remaining.toFixed(2)}L left to reach your ${target}L goal.`
                   : 'Keep up your hydration streak!',
-              schedule: { at: triggerTime },
+              schedule: {
+                at: triggerTime,
+                allowWhileIdle: true,
+              },
             });
           }
         }
@@ -155,17 +248,31 @@ export async function scheduleWaterReminders(
     }
   }
 
-  // Active in-app interval for both Web and open Android WebView
+  if (firstScheduledAt === null) {
+    firstScheduledAt = baseTime;
+  }
+  saveNextWaterReminderTimestamp(firstScheduledAt);
+
+  // Active in-app fallback timer (aligns to baseTime so navigating never resets the countdown)
   if (typeof window !== 'undefined') {
-    activeWebTimer = window.setInterval(() => {
-      const hour = new Date().getHours();
-      if (hour < settings.startHour || hour >= settings.endHour) return;
-      const { logged, target } = getWaterState();
-      if (target > 0 && logged >= target) return;
-      const remaining = Math.max(0, target - logged);
-      void triggerWaterReminderNotification(remaining, onInAppToast);
-    }, settings.intervalMinutes * 60 * 1000);
+    const initialDelay = Math.max(1000, firstScheduledAt - Date.now());
+    const fireAndReschedule = () => {
+      const nowDate = new Date();
+      if (isWithinActiveWindow(nowDate, settings)) {
+        const { logged, target } = getWaterState();
+        if (!(target > 0 && logged >= target)) {
+          const remaining = Math.max(0, target - logged);
+          void triggerWaterReminderNotification(remaining, onInAppToast);
+        }
+      }
+      saveNextWaterReminderTimestamp(Date.now() + stepMs);
+    };
+
+    activeWebTimer = window.setTimeout(() => {
+      fireAndReschedule();
+      activeWebTimer = window.setInterval(fireAndReschedule, stepMs);
+    }, initialDelay);
   }
 
-  return { permissionGranted };
+  return { permissionGranted, nextAt: firstScheduledAt };
 }

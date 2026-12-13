@@ -12,6 +12,7 @@ import {
   confirmAppExit,
 } from '@/services/modalBackHandler';
 import { initErrorTelemetry } from '@/services/errorTelemetry';
+import { getWaterReminderSettings, scheduleWaterReminders } from '@/services/waterReminderService';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PrivacyTermsModal } from '@/components/legal/PrivacyTermsModal';
 import { LifeOSHeader } from '@/components/layout/LifeOSHeader';
@@ -80,6 +81,21 @@ export function App() {
     });
     if (isAuthenticated && user) {
       loadUserScopedData(user);
+      const waterSettings = getWaterReminderSettings();
+      if (waterSettings.enabled) {
+        void scheduleWaterReminders(
+          waterSettings,
+          () => {
+            const w = useLifeOSStore.getState().wellness;
+            return {
+              logged: w.waterLitersLogged,
+              target: w.waterTargetLiters || 2.5,
+            };
+          },
+          undefined,
+          { preserveExistingSchedule: true }
+        );
+      }
       // Only sync with remote Quantra Cloud backend when user chose QUANTRA_CLOUD mode
       const mode = usePreferencesStore.getState().storageMode;
       if (mode === 'QUANTRA_CLOUD' && !useAuthStore.getState().isDemoMode) {

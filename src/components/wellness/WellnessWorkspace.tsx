@@ -61,6 +61,7 @@ import {
   getWaterReminderSettings,
   scheduleWaterReminders,
   triggerWaterReminderNotification,
+  getNextWaterReminderTimestamp,
   WaterReminderSettings,
 } from '@/services/waterReminderService';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -521,7 +522,7 @@ export const WellnessWorkspace: React.FC = () => {
     };
   }, [isTimerRunning]);
 
-  // Resume active water reminders on mount if enabled
+  // Resume active water reminders on mount if enabled (preserving active countdown)
   useEffect(() => {
     if (!waterReminders.enabled) return;
     void scheduleWaterReminders(
@@ -533,9 +534,10 @@ export const WellnessWorkspace: React.FC = () => {
           target: w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
         };
       },
-      (msg) => showToast(msg)
+      (msg) => showToast(msg),
+      { preserveExistingSchedule: true }
     );
-  }, [waterReminders.enabled, waterReminders.intervalMinutes]);
+  }, [waterReminders.enabled, waterReminders.intervalMinutes, waterReminders.anytime]);
 
   const startRestTimer = (seconds: number) => {
     setRestSeconds(seconds);
@@ -1268,57 +1270,98 @@ export const WellnessWorkspace: React.FC = () => {
               {/* Water Goal Reminders Strip */}
               <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-sky-700" />
-                    <div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Bell className="w-4 h-4 text-sky-700 shrink-0" />
+                    <div className="min-w-0">
                       <div className="text-xs font-extrabold text-[#243047]">
                         Water Goal Reminders
                       </div>
-                      <div className="text-[10px] text-slate-600">
-                        {wellness.waterTargetLiters > 0
-                          ? `${Math.max(0, Math.round((wellness.waterTargetLiters - wellness.waterLitersLogged) * 100) / 100)}L left to hit your ${wellness.waterTargetLiters}L goal`
-                          : 'Alerts between 8 AM – 10 PM until goal is reached'}
+                      <div className="text-[10px] text-slate-600 truncate">
+                        {waterReminders.enabled && getNextWaterReminderTimestamp()
+                          ? `Next alert: ${new Date(getNextWaterReminderTimestamp()!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${waterReminders.anytime ? '24/7 active' : `${waterReminders.startHour}:00–${waterReminders.endHour}:00`}`
+                          : wellness.waterTargetLiters > 0
+                            ? `${Math.max(0, Math.round((wellness.waterTargetLiters - wellness.waterLitersLogged) * 100) / 100)}L left to hit your ${wellness.waterTargetLiters}L goal`
+                            : 'Periodic alerts until daily hydration goal is reached'}
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    data-testid="toggle-water-reminders-btn"
-                    onClick={async () => {
-                      const next: WaterReminderSettings = {
-                        ...waterReminders,
-                        enabled: !waterReminders.enabled,
-                      };
-                      setWaterReminders(next);
-                      await scheduleWaterReminders(
-                        next,
-                        () => {
-                          const w = useLifeOSStore.getState().wellness;
-                          return {
-                            logged: w.waterLitersLogged,
-                            target: w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
-                          };
-                        },
-                        (msg) => showToast(msg)
-                      );
-                      showToast(
-                        next.enabled
-                          ? `💧 Water reminders enabled every ${next.intervalMinutes} min`
-                          : 'Water reminders turned off'
-                      );
-                    }}
-                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${
-                      waterReminders.enabled
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-white text-slate-600 border border-slate-300'
-                    }`}
-                  >
-                    {waterReminders.enabled ? 'ON' : 'OFF'}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next: WaterReminderSettings = {
+                          ...waterReminders,
+                          anytime: !waterReminders.anytime,
+                        };
+                        setWaterReminders(next);
+                        if (next.enabled) {
+                          await scheduleWaterReminders(
+                            next,
+                            () => {
+                              const w = useLifeOSStore.getState().wellness;
+                              return {
+                                logged: w.waterLitersLogged,
+                                target:
+                                  w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+                              };
+                            },
+                            (msg) => showToast(msg)
+                          );
+                        }
+                        showToast(
+                          next.anytime
+                            ? '💧 Water reminders active 24/7'
+                            : `💧 Water reminders active ${next.startHour}:00 – ${next.endHour}:00`
+                        );
+                      }}
+                      className="px-2 py-1 rounded-full text-[10px] font-bold bg-white border border-sky-200 text-sky-800 hover:bg-sky-100 cursor-pointer"
+                      title="Toggle 24/7 vs daytime-only alerts"
+                    >
+                      {waterReminders.anytime ? '24/7' : '7A–10P'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="toggle-water-reminders-btn"
+                      onClick={async () => {
+                        const next: WaterReminderSettings = {
+                          ...waterReminders,
+                          enabled: !waterReminders.enabled,
+                        };
+                        setWaterReminders(next);
+                        const res = await scheduleWaterReminders(
+                          next,
+                          () => {
+                            const w = useLifeOSStore.getState().wellness;
+                            return {
+                              logged: w.waterLitersLogged,
+                              target: w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+                            };
+                          },
+                          (msg) => showToast(msg)
+                        );
+                        if (next.enabled && !res.permissionGranted) {
+                          showToast('⚠️ Allow Notifications in Android Settings so alerts can ring in the background.');
+                        } else {
+                          showToast(
+                            next.enabled
+                              ? `💧 Water reminders ON (every ${next.intervalMinutes} min)`
+                              : 'Water reminders turned off'
+                          );
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${
+                        waterReminders.enabled
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-300'
+                      }`}
+                    >
+                      {waterReminders.enabled ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-bold text-slate-600">Every:</span>
                     {([45, 60, 90, 120, 180] as const).map((mins) => (
                       <button
@@ -1327,24 +1370,27 @@ export const WellnessWorkspace: React.FC = () => {
                         onClick={async () => {
                           const next: WaterReminderSettings = {
                             ...waterReminders,
+                            enabled: true,
                             intervalMinutes: mins,
                           };
                           setWaterReminders(next);
-                          if (next.enabled) {
-                            await scheduleWaterReminders(
-                              next,
-                              () => {
-                                const w = useLifeOSStore.getState().wellness;
-                                return {
-                                  logged: w.waterLitersLogged,
-                                  target:
-                                    w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
-                                };
-                              },
-                              (msg) => showToast(msg)
-                            );
+                          const res = await scheduleWaterReminders(
+                            next,
+                            () => {
+                              const w = useLifeOSStore.getState().wellness;
+                              return {
+                                logged: w.waterLitersLogged,
+                                target:
+                                  w.waterTargetLiters || activeBlueprint.dailyWaterTargetLiters || 2.5,
+                              };
+                            },
+                            (msg) => showToast(msg)
+                          );
+                          if (!res.permissionGranted) {
+                            showToast('⚠️ Allow Notifications in Android Settings for background reminders.');
+                          } else {
+                            showToast(`💧 Water reminder scheduled every ${mins}m`);
                           }
-                          showToast(`Reminder interval set to ${mins}m`);
                         }}
                         className={`px-2 py-0.5 rounded-lg font-bold cursor-pointer ${
                           waterReminders.intervalMinutes === mins
