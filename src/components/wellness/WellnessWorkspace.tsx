@@ -362,6 +362,9 @@ export const WellnessWorkspace: React.FC = () => {
   // Workspace subtab: 'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'WORKOUTS' | 'NUTRITION'>('OVERVIEW');
 
+  const todaySessionDate = new Date().toISOString().split('T')[0];
+  const todaysWorkoutSessions = workoutSessions.filter((s) => s.date === todaySessionDate);
+
   // Body Metrics Slider State
   const [height, setHeight] = useState(wellness.heightCm || 170);
   const [weight, setWeight] = useState(wellness.weightKg || 70);
@@ -1917,8 +1920,8 @@ export const WellnessWorkspace: React.FC = () => {
               </div>
             )}
 
-            {/* Logged Workouts Summary right inside Today's Workout Card for quick Remove */}
-            {workoutSessions.length > 0 && (
+            {/* Logged Workouts Summary right inside Today's Workout Card for quick Remove (current day only) */}
+            {todaysWorkoutSessions.length > 0 && (
               <div
                 data-testid="todays-logged-workouts-strip"
                 className="pt-3 border-t border-[#d45b73]/15 space-y-2"
@@ -1926,11 +1929,11 @@ export const WellnessWorkspace: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Logged Workouts ({workoutSessions.length})
+                    Today&apos;s Logged Workouts ({todaysWorkoutSessions.length})
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  {workoutSessions.slice(0, 5).map((session) => (
+                  {todaysWorkoutSessions.map((session) => (
                     <div
                       key={session.id}
                       className="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-2"
@@ -2403,17 +2406,17 @@ export const WellnessWorkspace: React.FC = () => {
             </div>
           </section>
 
-          {/* Past Workout Sessions History Log */}
+          {/* Today's Completed Workout History Log */}
           <section className="bg-white border border-[#e4e9f1] rounded-3xl p-6 shadow-xs space-y-4">
             <h3 className="font-extrabold text-sm sm:text-base text-[#243047]">
-              Completed Workout History
+              Today&apos;s Completed Workout History
             </h3>
 
-            {workoutSessions.length === 0 ? (
-              <p className="text-xs text-[#6f7c91]">No completed workouts logged yet.</p>
+            {todaysWorkoutSessions.length === 0 ? (
+              <p className="text-xs text-[#6f7c91]">No completed workouts logged today yet.</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {workoutSessions.map((session) => (
+                {todaysWorkoutSessions.map((session) => (
                   <div
                     key={session.id}
                     data-testid={`logged-workout-card-${session.id}`}
