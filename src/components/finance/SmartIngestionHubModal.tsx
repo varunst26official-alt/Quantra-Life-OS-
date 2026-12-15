@@ -453,123 +453,162 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
   };
 
   // 1C-2. Handle Real Statement File Upload (PDF, Excel .xlsx/.xls, OFX/QIF/JSON, CSV, GPay, or CAS)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Reads ArrayBuffer first (before resetting input) and sniffs magic bytes for Android WebView content:// URIs
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    e.target.value = '';
     setErrorMessage(null);
     setSuccessMessage(null);
     setColumnMapperState(null);
     setPdfPasswordPrompt(null);
 
+    let buffer: ArrayBuffer;
+    try {
+      buffer = await file.arrayBuffer();
+    } catch {
+      buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve((fr.result as ArrayBuffer) || new ArrayBuffer(0));
+        fr.onerror = () => reject(fr.error || new Error('File read failed'));
+        fr.readAsArrayBuffer(file);
+      });
+    } finally {
+      // Reset input only AFTER reading so Android WebView content:// URIs stay valid during read
+      inputEl.value = '';
+    }
+
+    if (!buffer || buffer.byteLength === 0) {
+      setErrorMessage(`Could not read "${file.name || 'selected file'}" (empty file buffer). Please re-select the file.`);
+      return;
+    }
+
+    const headerBytes = new Uint8Array(buffer.slice(0, 8));
+    const isPdfMagic =
+      headerBytes.length >= 4 &&
+      headerBytes[0] === 0x25 && // %
+      headerBytes[1] === 0x50 && // P
+      headerBytes[2] === 0x44 && // D
+      headerBytes[3] === 0x46;   // F
+    const isZipMagic =
+      headerBytes.length >= 4 &&
+      headerBytes[0] === 0x50 &&
+      headerBytes[1] === 0x4b &&
+      headerBytes[2] === 0x03 &&
+      headerBytes[3] === 0x04;
+    const isOle2Magic =
+      headerBytes.length >= 4 &&
+      headerBytes[0] === 0xd0 &&
+      headerBytes[1] === 0xcf &&
+      headerBytes[2] === 0x11 &&
+      headerBytes[3] === 0xe0;
+
     const fileName = (file.name || '').toLowerCase();
-    const isPdf = fileName.endsWith('.pdf') || file.type === 'application/pdf';
+    const isPdf = isPdfMagic || fileName.endsWith('.pdf') || file.type === 'application/pdf';
     const isExcel =
+      !isPdf &&
       !fileName.endsWith('.csv') &&
       !fileName.endsWith('.txt') &&
-      (fileName.endsWith('.xlsx') ||
+      (isZipMagic ||
+        isOle2Magic ||
+        fileName.endsWith('.xlsx') ||
         fileName.endsWith('.xls') ||
         file.type.includes('spreadsheetml'));
 
     if (isPdf) {
-      const bufferReader = new FileReader();
-      bufferReader.onload = async (event) => {
-        const buffer = event.target?.result as ArrayBuffer;
-        if (!buffer) return;
-        const safeCopy = buffer.slice(0);
-        setCachedPdf({ buffer: safeCopy, fileName: file.name });
-        await processPdfBuffer(safeCopy.slice(0), file.name, casPanInput);
-      };
-      bufferReader.readAsArrayBuffer(file);
+      const safeCopy = buffer.slice(0);
+      setCachedPdf({ buffer: safeCopy, fileName: file.name || 'statement.pdf' });
+      await processPdfBuffer(safeCopy.slice(0), file.name || 'statement.pdf', casPanInput);
       return;
     }
 
     if (isExcel) {
-      const bufferReader = new FileReader();
-      bufferReader.onload = (event) => {
-        const buffer = event.target?.result as ArrayBuffer;
-        if (!buffer) return;
-        try {
-          const result = parseSpreadsheetBuffer(buffer);
-          const financeState = useFinanceStore.getState();
-          const existingTxns = [
-            ...(financeState.expenses || []),
-            ...(financeState.incomes || []),
-          ];
+      try {
+        const result = parseSpreadsheetBuffer(buffer);
+        const financeState = useFinanceStore.getState();
+        const existingTxns = [
+          ...(financeState.expenses || []),
+          ...(financeState.incomes || []),
+        ];
 
-          if (result.kind === 'transactions' && result.transactions.length > 0) {
-            const report = validateAndDeduplicateStatementTransactions(
-              result.transactions,
-              existingTxns,
-              file.name
-            );
-            if (report.validTransactions.length > 0) {
-              runSimulatedScan('bank', () => {
-                setParsedExpenses(report.validTransactions);
-                setParsedHoldings([]);
-                setSelectedIds(
-                  new Set(report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id))
-                );
-                const dupNote =
-                  report.duplicatesRemoved > 0
-                    ? ` (${report.duplicatesRemoved} duplicate(s) skipped)`
-                    : '';
-                setSuccessMessage(
-                  `Parsed ${report.validTransactions.length} transactions from Excel "${file.name}"${dupNote}!`
-                );
-              });
-            } else {
-              setParsedExpenses([]);
+        if (result.kind === 'transactions' && result.transactions.length > 0) {
+          const report = validateAndDeduplicateStatementTransactions(
+            result.transactions,
+            existingTxns,
+            file.name
+          );
+          if (report.validTransactions.length > 0) {
+            runSimulatedScan('bank', () => {
+              setParsedExpenses(report.validTransactions);
               setParsedHoldings([]);
-              setSelectedIds(new Set());
-              setErrorMessage(
-                report.duplicatesRemoved > 0
-                  ? `All ${report.duplicatesRemoved} transactions in "${file.name}" are already in your ledger (duplicates skipped).`
-                  : `No valid transactions found in Excel "${file.name}".`
+              setSelectedIds(
+                new Set(report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id))
               );
-            }
-          } else if (result.kind === 'demat' && result.holdings.length > 0) {
-            runSimulatedScan('demat', () => {
-              setParsedHoldings(result.holdings);
-              setParsedExpenses([]);
-              setSelectedIds(new Set(result.holdings.map((h) => h.id)));
-              setSuccessMessage(`Parsed ${result.holdings.length} Demat holdings from "${file.name}"!`);
+              const dupNote =
+                report.duplicatesRemoved > 0
+                  ? ` (${report.duplicatesRemoved} duplicate(s) skipped)`
+                  : '';
+              setSuccessMessage(
+                `Parsed ${report.validTransactions.length} transactions from Excel "${file.name}"${dupNote}!`
+              );
             });
-          } else if (result.kind === 'needs_mapping' && result.previewRows.length >= 2) {
-            setColumnMapperState({
-              fileName: file.name,
-              csvText: result.csvText,
-              previewRows: result.previewRows,
-              mapping: {
-                headerRowIndex: 0,
-                dateCol: 0,
-                descCol: Math.min(1, (result.previewRows[0]?.length || 1) - 1),
-                debitCol: Math.min(2, (result.previewRows[0]?.length || 1) - 1),
-                creditCol: -1,
-                amountCol: -1,
-                typeCol: -1,
-                refCol: -1,
-              },
-            });
-            setErrorMessage(
-              `Could not auto-detect headers in "${file.name}". Please map the columns below to import.`
-            );
           } else {
-            setErrorMessage(`No readable rows found in Excel file "${file.name}".`);
+            setParsedExpenses([]);
+            setParsedHoldings([]);
+            setSelectedIds(new Set());
+            setErrorMessage(
+              report.duplicatesRemoved > 0
+                ? `All ${report.duplicatesRemoved} transactions in "${file.name}" are already in your ledger (duplicates skipped).`
+                : `No valid transactions found in Excel "${file.name}".`
+            );
           }
-        } catch (err: any) {
-          setErrorMessage(`Failed to read Excel file "${file.name}": ${err?.message || 'Invalid workbook'}`);
+        } else if (result.kind === 'demat' && result.holdings.length > 0) {
+          runSimulatedScan('demat', () => {
+            setParsedHoldings(result.holdings);
+            setParsedExpenses([]);
+            setSelectedIds(new Set(result.holdings.map((h) => h.id)));
+            setSuccessMessage(`Parsed ${result.holdings.length} Demat holdings from "${file.name}"!`);
+          });
+        } else if (result.kind === 'needs_mapping' && result.previewRows.length >= 2) {
+          setColumnMapperState({
+            fileName: file.name,
+            csvText: result.csvText,
+            previewRows: result.previewRows,
+            mapping: {
+              headerRowIndex: 0,
+              dateCol: 0,
+              descCol: Math.min(1, (result.previewRows[0]?.length || 1) - 1),
+              debitCol: Math.min(2, (result.previewRows[0]?.length || 1) - 1),
+              creditCol: -1,
+              amountCol: -1,
+              typeCol: -1,
+              refCol: -1,
+            },
+          });
+          setErrorMessage(
+            `Could not auto-detect headers in "${file.name}". Please map the columns below to import.`
+          );
+        } else {
+          setErrorMessage(`No readable rows found in Excel file "${file.name}".`);
         }
-      };
-      bufferReader.readAsArrayBuffer(file);
+      } catch (err: any) {
+        setErrorMessage(`Failed to read Excel file "${file.name}": ${err?.message || 'Invalid workbook'}`);
+      }
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (!content) return;
+    const content = new TextDecoder('utf-8').decode(buffer);
+    if (!content) return;
+    const sampleHead = content.slice(0, 4000);
+    if (sampleHead.includes('\u0000') || (sampleHead.match(/\uFFFD/g) || []).length > 8) {
+      setErrorMessage(
+        `Unsupported binary file "${file.name}". Please upload a valid PDF, Excel (.xlsx/.xls), CSV, OFX/QIF, JSON, or TXT statement.`
+      );
+      return;
+    }
+
+    (() => {
 
       if (isGooglePayStatement(content)) {
         runSimulatedScan('bank', () => {
@@ -740,8 +779,7 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
           }
         }
       }
-    };
-    reader.readAsText(file);
+    })();
   };
 
   // 1D. Handle Real Receipt / Invoice Image Upload (100% Offline Tesseract OCR)

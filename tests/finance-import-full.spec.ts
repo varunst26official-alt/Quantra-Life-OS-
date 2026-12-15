@@ -162,4 +162,21 @@ test.describe('Finance Import — Full Gap-Free E2E Suite', () => {
     await expect(page.getByText(/BIGBASKET/i).first()).toBeVisible();
     await expect(page.getByText(/AMAZON/i).first()).toBeVisible();
   });
+
+  test('parses real 66-page Google Pay PDF even when filename has no .pdf extension (Android content URI)', async ({ page }) => {
+    const fs = await import('node:fs');
+    const pdfPath = 'C:/Users/Admin/.gemini/antigravity/brain/9282e259-53be-4163-b3c8-d35c4935b146/.user_uploaded/media_1797361052476_cde7baa7.pdf';
+    const pdfBuffer = fs.readFileSync(pdfPath);
+
+    await page.getByTestId('statement-file-input').setInputFiles({
+      name: 'document_1000045123',
+      mimeType: 'application/octet-stream',
+      buffer: pdfBuffer,
+    });
+
+    await expect(page.getByText('Review & Verify Parsed Items')).toBeVisible({ timeout: 25000 });
+    await expect(page.getByText(/Google Pay UPI transactions/i)).toBeVisible();
+    await expect(page.getByText(/ROOST AND ROAST/i).first()).toBeVisible();
+    await expect(page.getByText('CDSL Demat')).toHaveCount(0);
+  });
 });

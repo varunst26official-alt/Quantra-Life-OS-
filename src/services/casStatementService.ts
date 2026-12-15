@@ -33,13 +33,26 @@ export interface CasParseResult {
  * Parses raw text extracted from a CAS PDF / CSV export
  */
 export function parseCasTextContent(textContent: string): CasParseResult {
+  const statementDate = new Date().toISOString().split('T')[0];
+  // Reject binary / garbled streams (e.g. raw PDF bytes misread as text)
+  const sample = textContent.slice(0, 4000);
+  const replacementCount = (sample.match(/\uFFFD/g) || []).length;
+  if (sample.includes('\u0000') || replacementCount > 8 || /^%PDF-/i.test(sample.trim())) {
+    return {
+      investorName: 'Verified Investor',
+      panMasked: 'ABCDE****F',
+      statementDate,
+      holdings: [],
+      totalPortfolioValue: 0,
+    };
+  }
+
   const lines = textContent.split('\n').map((l) => l.trim()).filter(Boolean);
   const holdings: ParsedDematHolding[] = [];
 
   // Metadata extractors
   let investorName = 'Verified Investor';
   let panMasked = 'ABCDE****F';
-  const statementDate = new Date().toISOString().split('T')[0];
 
   for (const line of lines) {
     if (/investor\s*name/i.test(line)) {
@@ -80,6 +93,9 @@ export function parseCasTextContent(textContent: string): CasParseResult {
       const parts = line.split(/[|,]/).map((p) => p.trim());
       if (parts.length >= 3) {
         const symbolOrName = parts[0];
+        if (!/[A-Za-z]{2,}/.test(symbolOrName) || /[\uFFFD\u0000-\u001F]/.test(symbolOrName)) {
+          continue;
+        }
         const isinMatch = parts.find((p) => /^IN[A-Z0-9]{10}$/i.test(p));
         const isinOrDesc = isinMatch || parts[1] || '';
 
