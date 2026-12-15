@@ -1,7 +1,6 @@
 package app.lifeos.commandcentre;
 
 import android.Manifest;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
@@ -20,9 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PersistentTimerPlugin.class);
         registerPlugin(GoogleDriveAuthPlugin.class);
         registerPlugin(LocalVaultPlugin.class);
-        registerPlugin(TransactionScannerPlugin.class);
         super.onCreate(savedInstanceState);
-        handleShareIntent(getIntent());
 
         // Enable WebView camera capture for in-app Barcode Scanner & Food Photo capture
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -55,28 +52,6 @@ public class MainActivity extends BridgeActivity {
                     });
                 }
             });
-        }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleShareIntent(intent);
-    }
-
-    private void handleShareIntent(Intent intent) {
-        if (intent == null) return;
-        if (Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
-            String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
-            if (sharedText != null && !sharedText.trim().isEmpty()) {
-                QuantraNotificationListenerService.enqueueAlert(
-                        getApplicationContext(),
-                        "SMS",
-                        "Shared Text",
-                        sharedText.trim()
-                );
-            }
         }
     }
 
