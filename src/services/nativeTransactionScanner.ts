@@ -1,5 +1,5 @@
-import { PluginListenerHandle } from '@capacitor/core';
-import { ParsedTransactionResult } from './smsParserService';
+import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { parseFinancialSms, ParsedTransactionResult } from './smsParserService';
 
 export interface RawDetectedAlert {
   id: string;
@@ -22,18 +22,31 @@ export interface TransactionScannerPlugin {
   ): Promise<PluginListenerHandle>;
 }
 
+const TransactionScanner = registerPlugin<TransactionScannerPlugin>('TransactionScanner');
+
 export const nativeTransactionScanner = {
   isSupported(): boolean {
-    // Disabled in compliance with Google Play Protect data security standards (zero high-risk background sniffing)
-    return false;
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   },
 
   async isNotificationAccessGranted(): Promise<boolean> {
-    return false;
+    if (!this.isSupported()) return false;
+    try {
+      const res = await TransactionScanner.isNotificationAccessGranted();
+      return Boolean(res?.granted);
+    } catch {
+      return false;
+    }
   },
 
   async openNotificationSettings(): Promise<boolean> {
-    return false;
+    if (!this.isSupported()) return false;
+    try {
+      const res = await TransactionScanner.openNotificationAccessSettings();
+      return Boolean(res?.opened);
+    } catch {
+      return false;
+    }
   },
 
   async checkSmsPermission(): Promise<boolean> {
@@ -48,16 +61,47 @@ export const nativeTransactionScanner = {
     raw: RawDetectedAlert[];
     parsed: ParsedTransactionResult[];
   }> {
-    return { raw: [], parsed: [] };
+    if (!this.isSupported()) return { raw: [], parsed: [] };
+    try {
+      const res = await TransactionScanner.getPendingTransactions();
+      const raw = Array.isArray(res?.transactions) ? res.transactions : [];
+      const parsed: ParsedTransactionResult[] = [];
+      for (const item of raw) {
+        const p = parseFinancialSms(item.rawText || '');
+        if (p) parsed.push(p);
+      }
+      return { raw, parsed };
+    } catch {
+      return { raw: [], parsed: [] };
+    }
   },
 
   async clearPendingTransactions(): Promise<void> {
-    return;
+    if (!this.isSupported()) return;
+    try {
+      await TransactionScanner.clearPendingTransactions();
+    } catch {
+      // ignore
+    }
   },
 
   async listenForLiveTransactions(
-    _callback: (item: RawDetectedAlert, parsed: ParsedTransactionResult | null) => void
+    callback: (item: RawDetectedAlert, parsed: ParsedTransactionResult | null) => void
   ): Promise<PluginListenerHandle | null> {
-    return null;
+    if (!this.isSupported()) return null;
+    try {
+      return await TransactionScanner.addListener('onTransactionDetected', (data) => {
+        const item: RawDetectedAlert = {
+          id: `live_${data.timestamp || Date.now()}`,
+          source: data.source === 'SMS' ? 'SMS' : 'NOTIFICATION',
+          sender: data.sender || 'Android Notification',
+          rawText: data.rawText || '',
+          timestamp: data.timestamp || Date.now(),
+        };
+        callback(item, parseFinancialSms(item.rawText));
+      });
+    } catch {
+      return null;
+    }
   },
 };
