@@ -41,7 +41,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            signingConfig signingConfigs.release
+            if (keystorePropertiesFile.exists() || System.getenv('QUANTRA_KEYSTORE_PASSWORD')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {

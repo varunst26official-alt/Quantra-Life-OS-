@@ -17,33 +17,38 @@ export interface ReceiptOcrParseResult {
 }
 
 const HEADER_IGNORE_REGEX =
-  /^(?:tax\s*invoice|cash\s*bill|retail\s*invoice|invoice|receipt|bill\s*of\s*supply|gstin|gst\s*no|tin|cin|phone|ph|tel|mob|mobile|date|time|bill\s*no|fssai|welcome|thank\s*you)/i;
+  /^(?:tax\s*invoice|cash\s*bill|retail\s*invoice|invoice|receipt|bill\s*of\s*supply|gstin|gst\s*no|tin|cin|fssai|sac|hsn|phone|ph|tel|mob|mobile|date|time|bill\s*no|bill\s*date|order\s*no|table|waiter|cashier|token|duplicate|original|welcome|thank\s*you|completed|payment\s*successful|transaction\s*successful)/i;
 
 function extractTotalAmount(lines: string[]): { amount: number | null; matchedLine: string | null } {
-  // Priority 1: Explicit total lines (Grand Total, Net Amount, Total Payable, Bill Amount, Total)
   const totalLabelRegex =
-    /\b(?:grand\s*total|net\s*(?:amount|payable)|total\s*(?:amount|payable|bill|due)?|amount\s*(?:paid|payable)|bill\s*amount|balance\s*due)\b/i;
+    /\b(?:grand\s*total|net\s*(?:amount|amt|payable)|rounded\s*total|total\s*(?:amount|amt|payable|bill|due)?|amount\s*(?:paid|payable)|bill\s*amount|balance\s*due|final\s*amount)\b/i;
 
   let bestTotal: { amount: number; matchedLine: string } | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (totalLabelRegex.test(line)) {
-      // Skip "Total Items: 4" or "Total Qty: 3"
-      if (/\b(?:qty|quantity|items|nos|savings|discount|cgst|sgst|igst)\b/i.test(line)) {
+      if (/\b(?:qty|quantity|items|nos|savings|discount|cgst|sgst|igst|vat)\b/i.test(line)) {
         continue;
       }
-      const nums: number[] = [];
-      const amtRegex = /(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/gi;
-      let am: RegExpExecArray | null;
-      while ((am = amtRegex.exec(line)) !== null) {
-        const n = parseFloat(am[1].replace(/,/g, ''));
-        if (Number.isFinite(n) && n > 0 && n <= 10_000_000) {
-          nums.push(n);
+      const extractNums = (targetLine: string): number[] => {
+        const nums: number[] = [];
+        const amtRegex = /(?:₹|r\$|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/gi;
+        let am: RegExpExecArray | null;
+        while ((am = amtRegex.exec(targetLine)) !== null) {
+          const n = parseFloat(am[1].replace(/,/g, ''));
+          if (Number.isFinite(n) && n > 0 && n <= 10_000_000) {
+            nums.push(n);
+          }
         }
+        return nums;
+      };
+
+      let nums = extractNums(line);
+      if (nums.length === 0 && i + 1 < lines.length) {
+        nums = extractNums(lines[i + 1]);
       }
       if (nums.length > 0) {
-        // Pick last number on total line (usually the final column)
         bestTotal = { amount: nums[nums.length - 1], matchedLine: line };
       }
     }
@@ -51,11 +56,10 @@ function extractTotalAmount(lines: string[]): { amount: number | null; matchedLi
 
   if (bestTotal) return bestTotal;
 
-  // Priority 2: Explicit currency-prefixed amounts (₹ / Rs. / INR)
   const currencyCandidates: Array<{ amount: number; line: string }> = [];
   for (const line of lines) {
-    if (/\b(?:gstin|ph|tel|mob|phone|invoice|bill\s*no|ref|upi\s*id)\b/i.test(line)) continue;
-    const regex = /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+    if (/\b(?:gstin|ph|tel|mob|phone|invoice|bill\s*no|ref|upi\s*id|utr)\b/i.test(line)) continue;
+    const regex = /(?:₹|r\$|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/gi;
     let m: RegExpExecArray | null;
     while ((m = regex.exec(line)) !== null) {
       const val = parseFloat(m[1].replace(/,/g, ''));
@@ -66,7 +70,6 @@ function extractTotalAmount(lines: string[]): { amount: number | null; matchedLi
   }
 
   if (currencyCandidates.length > 0) {
-    // Usually the largest currency-marked amount is the bill total
     currencyCandidates.sort((a, b) => b.amount - a.amount);
     return { amount: currencyCandidates[0].amount, matchedLine: currencyCandidates[0].line };
   }
@@ -74,14 +77,21 @@ function extractTotalAmount(lines: string[]): { amount: number | null; matchedLi
   return { amount: null, matchedLine: null };
 }
 
-function extractMerchant(lines: string[]): string | null {
-  for (const line of lines.slice(0, 8)) {
+function extractMerchant(lines: string[], fullText = ''): string | null {
+  const upiPaidToMatch = fullText.match(/(?:paid\s+to|transfer\s+to)\s+([A-Za-z0-9\s&.'-]{3,36})/i);
+  if (upiPaidToMatch?.[1]) {
+    const cleaned = upiPaidToMatch[1].replace(/\s+/g, ' ').trim();
+    if (cleaned.length >= 3 && !HEADER_IGNORE_REGEX.test(cleaned)) {
+      return cleaned.substring(0, 40).toUpperCase();
+    }
+  }
+
+  for (const line of lines.slice(0, 10)) {
     const cleaned = line.replace(/[^A-Za-z0-9\s&.'-]/g, ' ').replace(/\s+/g, ' ').trim();
     if (cleaned.length < 3) continue;
     if (HEADER_IGNORE_REGEX.test(cleaned)) continue;
     if (/^\d+$/.test(cleaned)) continue;
     if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(cleaned)) continue;
-    // Must contain at least 3 letters
     if ((cleaned.match(/[A-Za-z]/g) || []).length < 3) continue;
     return cleaned.substring(0, 40).toUpperCase();
   }
@@ -133,7 +143,7 @@ export function parseReceiptOcrText(
   }
 
   // If OCR engine confidence is very low and there's no clear merchant, reject rather than guess
-  const merchant = extractMerchant(lines);
+  const merchant = extractMerchant(lines, trimmed);
   if (ocrConfidence < 35 && !merchant) {
     return {
       ok: false,

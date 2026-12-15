@@ -8,9 +8,21 @@
  */
 
 import { ExpenseCategory, PaymentMethod } from '@/types/finance';
+import { CURRENCY_CONFIGS } from '@/utils/formatters';
 import { ParsedTransactionResult } from './smsParserService';
 import { classifyTransactionSync } from './localTxnClassifier';
 import { categorizeIndianUpiMerchant, normalizeDateToISO } from './gpayStatementService';
+
+export interface ColumnMapping {
+  dateCol: number;
+  descCol: number;
+  debitCol: number;
+  creditCol: number;
+  amountCol: number;
+  typeCol: number;
+  refCol: number;
+  headerRowIndex: number;
+}
 
 export interface StatementValidationReport {
   validTransactions: ParsedTransactionResult[];
@@ -180,7 +192,8 @@ export function parseBankStatementCsv(csvContent: string): ParsedTransactionResu
     const cells = splitDelimitedRow(rawLine, delimiter).map((c) => c.replace(/^["']|["']$/g, '').trim());
     if (cells.length < 2) continue;
 
-    const rawDate = cells[dateCol] || '';
+    const rawDateCell = (cells[dateCol] || '').trim();
+    const rawDate = rawDateCell.replace(/[T\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?Z?$/i, '').trim();
     if (!/\d{2,4}[-\/\s][A-Za-z0-9]{2,3}[-\/\s]\d{2,4}/.test(rawDate)) continue;
     const dateVal = normalizeDateToISO(rawDate);
 
@@ -229,6 +242,90 @@ export function parseBankStatementCsv(csvContent: string): ParsedTransactionResu
       date: dateVal,
       confidence: classified.usedModel ? classified.confidence : 95,
       sourceApp: 'Bank Statement CSV',
+      referenceId: refId || undefined,
+      isSelfTransfer,
+      isInvestment: classified.isInvestment,
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Parses a CSV/TSV bank statement using an explicit user-supplied column mapping.
+ */
+export function parseBankStatementCsvWithMapping(
+  csvText: string,
+  mapping: ColumnMapping
+): ParsedTransactionResult[] {
+  const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return [];
+
+  const firstSample = lines.slice(0, 10).join('\n');
+  const delimiter: ',' | '\t' | ';' = firstSample.includes('\t')
+    ? '\t'
+    : (firstSample.match(/;/g)?.length || 0) > (firstSample.match(/,/g)?.length || 0)
+      ? ';'
+      : ',';
+
+  const results: ParsedTransactionResult[] = [];
+  for (let i = mapping.headerRowIndex + 1; i < lines.length; i++) {
+    const rawLine = lines[i];
+    if (isSummaryOrBoilerplateLine(rawLine)) continue;
+
+    const cells = splitDelimitedRow(rawLine, delimiter).map((c) => c.replace(/^["']|["']$/g, '').trim());
+    if (cells.length < 2) continue;
+
+    const rawDateCell = (cells[mapping.dateCol] || '').trim();
+    const rawDate = rawDateCell.replace(/[T\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?Z?$/i, '').trim();
+    if (!/\d{2,4}[-\/\s][A-Za-z0-9]{2,3}[-\/\s]\d{2,4}/.test(rawDate)) continue;
+    const dateVal = normalizeDateToISO(rawDate);
+
+    const narration = cells[mapping.descCol] || '';
+    if (!narration || isSummaryOrBoilerplateLine(narration)) continue;
+
+    let isDebit = true;
+    let amount = 0;
+
+    const debitAmt = mapping.debitCol >= 0 ? cleanAmountValue(cells[mapping.debitCol]) : 0;
+    const creditAmt = mapping.creditCol >= 0 ? cleanAmountValue(cells[mapping.creditCol]) : 0;
+
+    if (debitAmt > 0 || creditAmt > 0) {
+      isDebit = debitAmt > 0;
+      amount = isDebit ? debitAmt : creditAmt;
+    } else if (mapping.amountCol >= 0) {
+      const rawAmtStr = cells[mapping.amountCol] || '';
+      const signed = parseFloat(rawAmtStr.replace(/["'₹,\s]|Rs\.?|INR/gi, ''));
+      if (Number.isFinite(signed) && signed !== 0) {
+        amount = Math.abs(signed);
+        const typeStr = (mapping.typeCol >= 0 ? cells[mapping.typeCol] : rawAmtStr).toLowerCase();
+        if (signed < 0 || /\b(dr|debit|withdrawal)\b/i.test(typeStr)) {
+          isDebit = true;
+        } else if (/\b(cr|credit|deposit)\b/i.test(typeStr)) {
+          isDebit = false;
+        }
+      }
+    }
+
+    if (amount <= 0) continue;
+
+    const classified = classifyTransactionSync(narration);
+    const isSelfTransfer = classified.isSelfTransfer || /\b(self\s*transfer|internal\s*transfer|own\s*account)\b/i.test(narration);
+    const category: ExpenseCategory = classified.category !== 'OTHER_EXPENSE' ? classified.category : categorizeIndianUpiMerchant(narration);
+    const merchant = extractMerchantFromNarration(narration);
+    const refId = (mapping.refCol >= 0 ? cells[mapping.refCol] : undefined) || extractRefIdFromNarration(narration);
+
+    results.push({
+      id: `stmt-mapped-${dateVal}-${amount}-${i}`,
+      rawText: narration,
+      amount,
+      type: isDebit ? 'DEBIT' : 'CREDIT',
+      merchant,
+      category,
+      paymentMethod: detectPaymentMethod(narration),
+      date: dateVal,
+      confidence: classified.usedModel ? classified.confidence : 95,
+      sourceApp: 'Mapped Bank Statement',
       referenceId: refId || undefined,
       isSelfTransfer,
       isInvestment: classified.isInvestment,
@@ -500,7 +597,7 @@ export function validateAndDeduplicateStatementTransactions(
     if (tx.date && label && typeof tx.amount === 'number') {
       seenSignatures.add(`${tx.date}|${Number(tx.amount).toFixed(2)}|${label}`);
       // Also index USD->INR converted amount so store-saved USD expenses match INR statements
-      seenSignatures.add(`${tx.date}|${Math.round(Number(tx.amount) * 84.5).toFixed(2)}|${label}`);
+      seenSignatures.add(`${tx.date}|${Math.round(Number(tx.amount) * CURRENCY_CONFIGS.INR.rateFromUSD).toFixed(2)}|${label}`);
     }
   }
 
@@ -550,4 +647,157 @@ export function validateAndDeduplicateStatementTransactions(
     selfTransfersCount,
     sourceLabel,
   };
+}
+
+/**
+ * Parses OFX/QFX, QIF, and JSON bank/fintech statement exports 100% on-device.
+ */
+export function parseStructuredBankStatement(text: string): ParsedTransactionResult[] {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return [];
+
+  // 1. OFX / QFX (<STMTTRN> blocks)
+  if (/<STMTTRN>/i.test(trimmed)) {
+    const blocks = trimmed.split(/<STMTTRN>/i).slice(1);
+    const results: ParsedTransactionResult[] = [];
+    blocks.forEach((blk, idx) => {
+      const endIdx = blk.search(/<\/STMTTRN>/i);
+      const body = endIdx >= 0 ? blk.slice(0, endIdx) : blk;
+      const getTag = (tag: string) => {
+        const m = body.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i'));
+        return m ? m[1].trim() : '';
+      };
+      const rawAmt = parseFloat(getTag('TRNAMT').replace(/,/g, ''));
+      if (!Number.isFinite(rawAmt) || rawAmt === 0) return;
+
+      const rawDt = getTag('DTPOSTED');
+      const isoDate = /^\d{8}/.test(rawDt)
+        ? `${rawDt.slice(0, 4)}-${rawDt.slice(4, 6)}-${rawDt.slice(6, 8)}`
+        : normalizeDateToISO(rawDt);
+
+      const trnType = getTag('TRNTYPE').toUpperCase();
+      const isDebit = rawAmt < 0 || trnType === 'DEBIT' || trnType === 'POS' || trnType === 'ATM';
+      const narration = [getTag('NAME'), getTag('MEMO')].filter(Boolean).join(' - ') || 'Bank Transaction';
+      const refId = getTag('FITID') || getTag('REFNUM') || extractRefIdFromNarration(narration);
+      const classified = classifyTransactionSync(narration);
+
+      results.push({
+        id: `ofx-${isoDate}-${Math.abs(rawAmt)}-${idx}`,
+        rawText: narration,
+        amount: Math.abs(rawAmt),
+        type: isDebit ? 'DEBIT' : 'CREDIT',
+        merchant: extractMerchantFromNarration(narration),
+        category: classified.category !== 'OTHER_EXPENSE' ? classified.category : categorizeIndianUpiMerchant(narration),
+        paymentMethod: detectPaymentMethod(narration),
+        date: isoDate,
+        confidence: 96,
+        sourceApp: 'OFX Statement',
+        referenceId: refId || undefined,
+        isSelfTransfer: classified.isSelfTransfer,
+        isInvestment: classified.isInvestment,
+      });
+    });
+    return results;
+  }
+
+  // 2. QIF (!Type:Bank / !Type:CCard)
+  if (/^!Type:/im.test(trimmed)) {
+    const records = trimmed.split(/\r?\n\^\s*(?:\r?\n|$)/);
+    const results: ParsedTransactionResult[] = [];
+    records.forEach((rec, idx) => {
+      const lines = rec.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let rawDate = '';
+      let rawAmt = 0;
+      let payee = '';
+      let memo = '';
+      for (const l of lines) {
+        if (l.startsWith('D')) rawDate = l.slice(1).trim();
+        else if (l.startsWith('T') || l.startsWith('U')) rawAmt = parseFloat(l.slice(1).replace(/,/g, ''));
+        else if (l.startsWith('P')) payee = l.slice(1).trim();
+        else if (l.startsWith('M')) memo = l.slice(1).trim();
+      }
+      if (!rawDate || !Number.isFinite(rawAmt) || rawAmt === 0) return;
+      const dateVal = normalizeDateToISO(rawDate);
+      const narration = [payee, memo].filter(Boolean).join(' - ') || 'QIF Entry';
+      const classified = classifyTransactionSync(narration);
+
+      results.push({
+        id: `qif-${dateVal}-${Math.abs(rawAmt)}-${idx}`,
+        rawText: narration,
+        amount: Math.abs(rawAmt),
+        type: rawAmt < 0 ? 'DEBIT' : 'CREDIT',
+        merchant: extractMerchantFromNarration(narration),
+        category: classified.category !== 'OTHER_EXPENSE' ? classified.category : categorizeIndianUpiMerchant(narration),
+        paymentMethod: detectPaymentMethod(narration),
+        date: dateVal,
+        confidence: 94,
+        sourceApp: 'QIF Statement',
+        referenceId: extractRefIdFromNarration(narration) || undefined,
+        isSelfTransfer: classified.isSelfTransfer,
+        isInvestment: classified.isInvestment,
+      });
+    });
+    return results;
+  }
+
+  // 3. JSON array of transaction objects
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    try {
+      const parsedJson = JSON.parse(trimmed);
+      const arr: any[] = Array.isArray(parsedJson)
+        ? parsedJson
+        : Array.isArray(parsedJson?.transactions)
+          ? parsedJson.transactions
+          : Array.isArray(parsedJson?.entries)
+            ? parsedJson.entries
+            : [];
+      const results: ParsedTransactionResult[] = [];
+      arr.forEach((row, idx) => {
+        if (!row || typeof row !== 'object') return;
+        const rawDate = String(row.date || row.txnDate || row.transactionDate || row.postedAt || '').trim();
+        const narration = String(row.narration || row.description || row.merchant || row.title || row.memo || '').trim();
+        const debitVal = cleanAmountValue(String(row.debit ?? row.withdrawal ?? ''));
+        const creditVal = cleanAmountValue(String(row.credit ?? row.deposit ?? ''));
+        const signedVal = parseFloat(String(row.amount ?? row.value ?? '').replace(/[₹,\s]/g, ''));
+
+        let amount = 0;
+        let isDebit = true;
+        if (debitVal > 0 || creditVal > 0) {
+          isDebit = debitVal > 0;
+          amount = isDebit ? debitVal : creditVal;
+        } else if (Number.isFinite(signedVal) && signedVal !== 0) {
+          amount = Math.abs(signedVal);
+          const tStr = String(row.type || row.drCr || '').toUpperCase();
+          isDebit = signedVal < 0 || tStr.includes('DEBIT') || tStr === 'DR';
+          if (tStr.includes('CREDIT') || tStr === 'CR') isDebit = false;
+        }
+
+        if (!rawDate || !narration || amount <= 0) return;
+        const dateVal = normalizeDateToISO(rawDate.replace(/[T\s]+\d{1,2}:\d{2}.*$/, ''));
+        const classified = classifyTransactionSync(narration);
+        const refId = String(row.referenceId || row.ref || row.utr || row.id || '').trim() || extractRefIdFromNarration(narration);
+
+        results.push({
+          id: `json-${dateVal}-${amount}-${idx}`,
+          rawText: narration,
+          amount,
+          type: isDebit ? 'DEBIT' : 'CREDIT',
+          merchant: extractMerchantFromNarration(narration),
+          category: classified.category !== 'OTHER_EXPENSE' ? classified.category : categorizeIndianUpiMerchant(narration),
+          paymentMethod: detectPaymentMethod(narration),
+          date: dateVal,
+          confidence: 95,
+          sourceApp: 'JSON Statement',
+          referenceId: refId || undefined,
+          isSelfTransfer: classified.isSelfTransfer,
+          isInvestment: classified.isInvestment,
+        });
+      });
+      return results;
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
 }

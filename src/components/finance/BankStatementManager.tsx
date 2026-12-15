@@ -52,12 +52,6 @@ export const BankStatementManager: React.FC<BankStatementManagerProps> = ({
       if (i.account) set.add(i.account);
     });
     // Add common accounts if empty
-    if (set.size === 0) {
-      set.add('ICICI RuPay Card XX03');
-      set.add('Union Bank 6504');
-      set.add('ICICI Bank 0781');
-      set.add('IndusInd Bank 6245');
-    }
     return Array.from(set);
   }, [expenses, incomes]);
 

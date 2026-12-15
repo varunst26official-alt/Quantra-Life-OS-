@@ -586,7 +586,7 @@ export const useFinanceStore = create<FinanceState>()(
           // Deduplication key: date + title + amount + (UPI ID if present)
           const existingKeys = new Set(
             state.expenses.map((e) => {
-              const upiMatch = e.notes ? e.notes.match(/UPI:([0-9]+)/i) : null;
+              const upiMatch = e.notes ? e.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
               return upiMatch
                 ? `upi_${upiMatch[1]}`
                 : `${e.date}_${e.title.trim().toLowerCase()}_${e.amount.toFixed(2)}`;
@@ -597,7 +597,7 @@ export const useFinanceStore = create<FinanceState>()(
           const uniqueItems: ExpenseItem[] = [];
 
           newExpensesData.forEach((exp, idx) => {
-            const upiMatch = exp.notes ? exp.notes.match(/UPI:([0-9]+)/i) : null;
+            const upiMatch = exp.notes ? exp.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
             const key = upiMatch
               ? `upi_${upiMatch[1]}`
               : `${exp.date}_${exp.title.trim().toLowerCase()}_${exp.amount.toFixed(2)}`;
@@ -641,7 +641,7 @@ export const useFinanceStore = create<FinanceState>()(
         set((state) => {
           const existingKeys = new Set(
             state.incomes.map((i) => {
-              const upiMatch = i.notes ? i.notes.match(/UPI:([0-9]+)/i) : null;
+              const upiMatch = i.notes ? i.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
               return upiMatch
                 ? `upi_${upiMatch[1]}`
                 : `${i.date}_${i.source.trim().toLowerCase()}_${i.amount.toFixed(2)}`;
@@ -652,7 +652,7 @@ export const useFinanceStore = create<FinanceState>()(
           const uniqueItems: IncomeItem[] = [];
 
           newIncomesData.forEach((inc, idx) => {
-            const upiMatch = inc.notes ? inc.notes.match(/UPI:([0-9]+)/i) : null;
+            const upiMatch = inc.notes ? inc.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
             const key = upiMatch
               ? `upi_${upiMatch[1]}`
               : `${inc.date}_${inc.source.trim().toLowerCase()}_${inc.amount.toFixed(2)}`;
@@ -699,7 +699,7 @@ export const useFinanceStore = create<FinanceState>()(
         set((state) => {
           const existingKeys = new Set(
             state.calendarEvents.map((ev) => {
-              const upiMatch = ev.notes ? ev.notes.match(/UPI:([0-9]+)/i) : null;
+              const upiMatch = ev.notes ? ev.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
               return upiMatch
                 ? `upi_${upiMatch[1]}`
                 : `${ev.date}_${ev.title.trim().toLowerCase()}_${ev.amount.toFixed(2)}`;
@@ -710,7 +710,7 @@ export const useFinanceStore = create<FinanceState>()(
           const uniqueItems: CalendarEvent[] = [];
 
           newEventsData.forEach((ev, idx) => {
-            const upiMatch = ev.notes ? ev.notes.match(/UPI:([0-9]+)/i) : null;
+            const upiMatch = ev.notes ? ev.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
             const key = upiMatch
               ? `upi_${upiMatch[1]}`
               : `${ev.date}_${ev.title.trim().toLowerCase()}_${ev.amount.toFixed(2)}`;

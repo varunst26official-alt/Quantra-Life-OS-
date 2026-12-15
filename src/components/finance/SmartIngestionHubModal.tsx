@@ -25,8 +25,15 @@ import {
 import {
   parseBankStatementCsv,
   parseBankStatementPdfText,
+  parseStructuredBankStatement,
   validateAndDeduplicateStatementTransactions,
 } from '@/services/bankStatementService';
+import {
+  parseSpreadsheetBuffer,
+  extractCsvPreviewRows,
+  parseBankStatementCsvWithMapping,
+  ColumnMapping,
+} from '@/services/spreadsheetParserService';
 import {
   SAMPLE_GPAY_TRANSACTIONS,
   SAMPLE_GPAY_SUMMARY,
@@ -37,8 +44,8 @@ import {
   normalizeDateToISO,
 } from '@/services/gpayStatementService';
 import { parseReceiptImageFile } from '@/services/receiptOcrService';
-import { IncomeCategory, CalendarEvent } from '@/types/finance';
-import { EXPENSE_CATEGORY_LABELS } from '@/utils/formatters';
+import { IncomeCategory, CalendarEvent, ExpenseCategory } from '@/types/finance';
+import { EXPENSE_CATEGORY_LABELS, convertInrToUsd } from '@/utils/formatters';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import {
   X,
@@ -55,14 +62,15 @@ import {
   Lock,
   Unlock,
   Bell,
+  AlertTriangle,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 interface SmartIngestionHubModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-const USD_INR_RATE = 84.5;
 
 type IngestionTab = 'statements' | 'sms' | 'screenshot';
 
@@ -90,9 +98,9 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
   const existingExpenseKeys = useMemo(() => {
     return new Set(
       (expenses || []).map((e) => {
-        const upiMatch = e.notes ? e.notes.match(/UPI:([0-9]+)/i) : null;
+        const upiMatch = e.notes ? e.notes.match(/UPI:([A-Za-z0-9_-]+)/i) : null;
         return upiMatch
-          ? `upi_${upiMatch[1]}`
+          ? `upi_${upiMatch[1].toUpperCase()}`
           : `${e.date}_${e.title.trim().toLowerCase()}_${e.amount.toFixed(2)}`;
       })
     );
@@ -101,10 +109,10 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
   const duplicateItemIds = useMemo(() => {
     const ids = new Set<string>();
     parsedExpenses.forEach((item) => {
-      const upiMatch = item.accountRef ? item.accountRef.match(/([0-9]{8,})/i) : null;
-      const key = upiMatch
-        ? `upi_${upiMatch[1]}`
-        : `${normalizeDateToISO(item.date)}_${item.merchant.trim().toLowerCase()}_${(item.amount / USD_INR_RATE).toFixed(2)}`;
+      const refId = item.referenceId?.trim();
+      const key = refId
+        ? `upi_${refId.toUpperCase()}`
+        : `${normalizeDateToISO(item.date)}_${item.merchant.trim().toLowerCase()}_${convertInrToUsd(item.amount).toFixed(2)}`;
       if (existingExpenseKeys.has(key)) {
         ids.add(item.id);
       }
@@ -117,32 +125,36 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
   const [casPanInput, setCasPanInput] = useState('');
   const [cachedPdf, setCachedPdf] = useState<{ buffer: ArrayBuffer; fileName: string } | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [pdfPasswordPrompt, setPdfPasswordPrompt] = useState<{
+    buffer: ArrayBuffer;
+    fileName: string;
+    reason?: string;
+  } | null>(null);
+  const [pdfPasswordInput, setPdfPasswordInput] = useState('');
+  const [showPdfPassword, setShowPdfPassword] = useState(false);
+
+  const [columnMapperState, setColumnMapperState] = useState<{
+    fileName: string;
+    csvText: string;
+    previewRows: string[][];
+    mapping: ColumnMapping;
+  } | null>(null);
+
+  const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
+  const [ocrRawText, setOcrRawText] = useState<string | null>(null);
+  const [showOcrRawText, setShowOcrRawText] = useState(false);
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+
+  const updateParsedExpense = (id: string, patch: Partial<ParsedTransactionResult>) => {
+    setParsedExpenses((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
 
   // Native Android Scanner State
   const isNative = nativeTransactionScanner.isSupported();
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      isNative ||
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-      window.innerWidth < 768
-    );
-  });
-
-  useEffect(() => {
-    const checkMobile = () => {
-      const mobile =
-        isNative ||
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-        window.innerWidth < 768;
-      setIsMobile(mobile);
-      if (!mobile && activeTab === 'sms') {
-        setActiveTab('statements');
-      }
-    };
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, [activeTab, isNative]);
   const { autoDetectionEnabled, setAutoDetectionEnabled } = usePreferencesStore();
   const [notifAccessGranted, setNotifAccessGranted] = useState(false);
   const [smsPermGranted, setSmsPermGranted] = useState(false);
@@ -289,30 +301,59 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
     });
   };
 
-  // 1C-1. Core PDF Decryption & Parsing Processor
+  // 1C-1. Core PDF Decryption & Parsing Processor (with Scanned PDF OCR fallback)
   const processPdfBuffer = async (buffer: ArrayBuffer, fileName: string, initialPassword?: string) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setColumnMapperState(null);
     try {
-      const { extractTextFromPdfArrayBuffer } = await import('@/services/pdfExtractorService');
-      let pwd = initialPassword || casPanInput;
+      const { extractTextFromPdfArrayBuffer, extractTextFromScannedPdfWithOcr } = await import(
+        '@/services/pdfExtractorService'
+      );
+      const pwd = initialPassword ?? casPanInput;
 
-      const extractedText = await extractTextFromPdfArrayBuffer(buffer, {
-        password: pwd,
-        onPasswordNeeded: async () => {
-          const entered = window.prompt(
-            '🔒 Password Required: This statement PDF is password-protected.\nPlease enter your PAN or Date of Birth:'
-          );
-          if (entered && entered.trim()) {
-            const clean = entered.trim();
-            setCasPanInput(clean);
-            pwd = clean;
-            return clean;
-          }
-          return null;
-        },
-      });
+      let extractedText = '';
+      try {
+        extractedText = await extractTextFromPdfArrayBuffer(buffer, { password: pwd });
+      } catch (err: any) {
+        const isPwdErr =
+          err?.name === 'PasswordException' ||
+          err?.code === 1 ||
+          err?.code === 2 ||
+          /password/i.test(err?.message || '');
+        if (isPwdErr) {
+          setPdfPasswordInput(pwd || '');
+          setPdfPasswordPrompt({
+            buffer: buffer.slice(0),
+            fileName,
+            reason: pwd
+              ? 'Incorrect password. Please enter your PAN or Date of Birth to unlock this PDF.'
+              : 'This PDF is password-protected. Enter your PAN or Date of Birth to unlock it on-device.',
+          });
+          return;
+        }
+        throw err;
+      }
+
+      setPdfPasswordPrompt(null);
+
+      if (!extractedText || extractedText.replace(/---PAGE---/g, '').trim().length < 30) {
+        setIsProcessing(true);
+        setProcessingStatus(`Scanned PDF detected — running offline OCR on ${fileName}...`);
+        setProcessProgress(15);
+        try {
+          extractedText = await extractTextFromScannedPdfWithOcr(buffer, pwd, (page, total) => {
+            setProcessingStatus(`Running offline OCR on ${fileName} (page ${page}/${total})...`);
+            setProcessProgress(Math.min(95, Math.round((page / total) * 85) + 10));
+          });
+        } finally {
+          setIsProcessing(false);
+          setProcessProgress(0);
+        }
+      }
 
       if (!extractedText || !extractedText.trim()) {
-        alert('Could not read text from this PDF. It may be an image-only scan or empty document.');
+        setErrorMessage(`Could not read text from "${fileName}". It may be a blank or corrupted PDF.`);
         return;
       }
 
@@ -394,10 +435,10 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
               setCachedPdf(null);
             });
           } else {
-            alert(
+            setErrorMessage(
               report.duplicatesRemoved > 0
-                ? `All ${report.duplicatesRemoved} transactions in ${fileName} are already imported (duplicates skipped).`
-                : `No valid transactions or Demat holdings found in ${fileName}. Supported formats: Google Pay, PhonePe, Paytm, Bank Statement PDF/CSV (HDFC, SBI, ICICI, Axis, Kotak, Union Bank), and CDSL/NSDL CAS.`
+                ? `All ${report.duplicatesRemoved} transactions in "${fileName}" are already in your ledger (duplicates skipped).`
+                : `No valid transactions or Demat holdings found in "${fileName}". Supported formats: Google Pay, PhonePe, Paytm, Bank Statement PDF/CSV/Excel, and CDSL/NSDL/CAMS CAS.`
             );
             setCachedPdf(null);
           }
@@ -405,34 +446,31 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
       }
     } catch (err: any) {
       console.error('PDF extraction failed:', err);
-      const isPwdErr =
-        err?.name === 'PasswordException' ||
-        err?.code === 1 ||
-        err?.code === 2 ||
-        /password/i.test(err?.message || '');
-
-      if (isPwdErr) {
-        alert(
-          '🔒 Incorrect PDF Password: Could not decrypt the PDF with the provided password. Please type your correct PAN (or Date of Birth) in the password box and click "Unlock & Extract".'
-        );
-      } else {
-        alert(
-          `Could not extract PDF text (${err?.message || 'Unsupported format'}). If password-protected, please enter your PAN password.`
-        );
-      }
+      setErrorMessage(
+        `Could not extract PDF text (${err?.message || 'Unsupported format'}). If password-protected, enter your PAN/DOB password above.`
+      );
     }
   };
 
-  // 1C-2. Handle Real Statement File Upload (CSV Bank Statement, Google Pay PDF, or CAS text)
+  // 1C-2. Handle Real Statement File Upload (PDF, Excel .xlsx/.xls, OFX/QIF/JSON, CSV, GPay, or CAS)
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Reset target value so selecting the same file again triggers onChange reliably
     e.target.value = '';
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setColumnMapperState(null);
+    setPdfPasswordPrompt(null);
 
     const fileName = (file.name || '').toLowerCase();
     const isPdf = fileName.endsWith('.pdf') || file.type === 'application/pdf';
+    const isExcel =
+      !fileName.endsWith('.csv') &&
+      !fileName.endsWith('.txt') &&
+      (fileName.endsWith('.xlsx') ||
+        fileName.endsWith('.xls') ||
+        file.type.includes('spreadsheetml'));
 
     if (isPdf) {
       const bufferReader = new FileReader();
@@ -442,6 +480,87 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
         const safeCopy = buffer.slice(0);
         setCachedPdf({ buffer: safeCopy, fileName: file.name });
         await processPdfBuffer(safeCopy.slice(0), file.name, casPanInput);
+      };
+      bufferReader.readAsArrayBuffer(file);
+      return;
+    }
+
+    if (isExcel) {
+      const bufferReader = new FileReader();
+      bufferReader.onload = (event) => {
+        const buffer = event.target?.result as ArrayBuffer;
+        if (!buffer) return;
+        try {
+          const result = parseSpreadsheetBuffer(buffer);
+          const financeState = useFinanceStore.getState();
+          const existingTxns = [
+            ...(financeState.expenses || []),
+            ...(financeState.incomes || []),
+          ];
+
+          if (result.kind === 'transactions' && result.transactions.length > 0) {
+            const report = validateAndDeduplicateStatementTransactions(
+              result.transactions,
+              existingTxns,
+              file.name
+            );
+            if (report.validTransactions.length > 0) {
+              runSimulatedScan('bank', () => {
+                setParsedExpenses(report.validTransactions);
+                setParsedHoldings([]);
+                setSelectedIds(
+                  new Set(report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id))
+                );
+                const dupNote =
+                  report.duplicatesRemoved > 0
+                    ? ` (${report.duplicatesRemoved} duplicate(s) skipped)`
+                    : '';
+                setSuccessMessage(
+                  `Parsed ${report.validTransactions.length} transactions from Excel "${file.name}"${dupNote}!`
+                );
+              });
+            } else {
+              setParsedExpenses([]);
+              setParsedHoldings([]);
+              setSelectedIds(new Set());
+              setErrorMessage(
+                report.duplicatesRemoved > 0
+                  ? `All ${report.duplicatesRemoved} transactions in "${file.name}" are already in your ledger (duplicates skipped).`
+                  : `No valid transactions found in Excel "${file.name}".`
+              );
+            }
+          } else if (result.kind === 'demat' && result.holdings.length > 0) {
+            runSimulatedScan('demat', () => {
+              setParsedHoldings(result.holdings);
+              setParsedExpenses([]);
+              setSelectedIds(new Set(result.holdings.map((h) => h.id)));
+              setSuccessMessage(`Parsed ${result.holdings.length} Demat holdings from "${file.name}"!`);
+            });
+          } else if (result.kind === 'needs_mapping' && result.previewRows.length >= 2) {
+            setColumnMapperState({
+              fileName: file.name,
+              csvText: result.csvText,
+              previewRows: result.previewRows,
+              mapping: {
+                headerRowIndex: 0,
+                dateCol: 0,
+                descCol: Math.min(1, (result.previewRows[0]?.length || 1) - 1),
+                debitCol: Math.min(2, (result.previewRows[0]?.length || 1) - 1),
+                creditCol: -1,
+                amountCol: -1,
+                typeCol: -1,
+                refCol: -1,
+              },
+            });
+            setErrorMessage(
+              `Could not auto-detect headers in "${file.name}". Please map the columns below to import.`
+            );
+          } else {
+            setErrorMessage(`No readable rows found in Excel file "${file.name}".`);
+          }
+        } catch (err: any) {
+          setErrorMessage(`Failed to read Excel file "${file.name}": ${err?.message || 'Invalid workbook'}`);
+        }
       };
       bufferReader.readAsArrayBuffer(file);
       return;
@@ -463,6 +582,42 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
           );
         });
       } else {
+        const structuredTxns = parseStructuredBankStatement(content);
+        if (structuredTxns.length > 0) {
+          const financeState = useFinanceStore.getState();
+          const existingTxns = [
+            ...(financeState.expenses || []),
+            ...(financeState.incomes || []),
+          ];
+          const report = validateAndDeduplicateStatementTransactions(
+            structuredTxns,
+            existingTxns,
+            file.name
+          );
+          if (report.validTransactions.length > 0) {
+            runSimulatedScan('bank', () => {
+              setParsedExpenses(report.validTransactions);
+              setParsedHoldings([]);
+              setSelectedIds(
+                new Set(report.validTransactions.filter((t) => !t.isSelfTransfer).map((t) => t.id))
+              );
+              const dupNote =
+                report.duplicatesRemoved > 0
+                  ? ` (${report.duplicatesRemoved} duplicate(s) skipped)`
+                  : '';
+              setSuccessMessage(
+                `Parsed ${report.validTransactions.length} transactions from "${file.name}"${dupNote}!`
+              );
+            });
+          } else {
+            setErrorMessage(
+              report.duplicatesRemoved > 0
+                ? `All ${report.duplicatesRemoved} transactions in "${file.name}" are already in your ledger (duplicates skipped).`
+                : `No valid transactions found in "${file.name}".`
+            );
+          }
+          return;
+        }
         const lower = content.toLowerCase();
         const isCas =
           lower.includes('consolidated account statement') ||
@@ -528,19 +683,60 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
               if (parsed.length > 0) {
                 setParsedExpenses(parsed);
                 setParsedHoldings([]);
-                setSelectedIds(new Set(parsed.map((p) => p.id)));
+                setSelectedIds(new Set(parsed.filter((p) => !p.isSelfTransfer).map((p) => p.id)));
                 setSuccessMessage(`Parsed ${parsed.length} transactions from ${file.name}!`);
               } else {
-                setSuccessMessage(`Parsed statement file: ${file.name}`);
+                const previewRows = extractCsvPreviewRows(content);
+                if (previewRows.length >= 2) {
+                  setColumnMapperState({
+                    fileName: file.name,
+                    csvText: content,
+                    previewRows,
+                    mapping: {
+                      headerRowIndex: 0,
+                      dateCol: 0,
+                      descCol: Math.min(1, (previewRows[0]?.length || 1) - 1),
+                      debitCol: Math.min(2, (previewRows[0]?.length || 1) - 1),
+                      creditCol: -1,
+                      amountCol: -1,
+                      typeCol: -1,
+                      refCol: -1,
+                    },
+                  });
+                  setErrorMessage(
+                    `Could not auto-detect columns in "${file.name}". Map the columns below to parse.`
+                  );
+                } else {
+                  setErrorMessage(`No valid transactions found in "${file.name}".`);
+                }
               }
             });
           } else {
-            runSimulatedScan('demat', () => {
-              setParsedHoldings(SAMPLE_CAS_DEMAT_PORTFOLIO);
-              setParsedExpenses([]);
-              setSelectedIds(new Set(SAMPLE_CAS_DEMAT_PORTFOLIO.map((h) => h.id)));
-              setSuccessMessage(`Parsed statements from ${file.name}!`);
-            });
+            const previewRows = extractCsvPreviewRows(content);
+            if (previewRows.length >= 2 && (fileName.endsWith('.csv') || fileName.endsWith('.txt') || content.includes(','))) {
+              setColumnMapperState({
+                fileName: file.name,
+                csvText: content,
+                previewRows,
+                mapping: {
+                  headerRowIndex: 0,
+                  dateCol: 0,
+                  descCol: Math.min(1, (previewRows[0]?.length || 1) - 1),
+                  debitCol: Math.min(2, (previewRows[0]?.length || 1) - 1),
+                  creditCol: -1,
+                  amountCol: -1,
+                  typeCol: -1,
+                  refCol: -1,
+                },
+              });
+              setErrorMessage(
+                `Unrecognized statement layout in "${file.name}". Map columns below or upload a supported CSV, Excel, PDF, or GPay file.`
+              );
+            } else {
+              setErrorMessage(
+                `Could not recognize "${file.name}" as a bank statement, GPay export, or Demat CAS. Please upload a valid CSV, Excel (.xlsx/.xls), PDF, OFX/QIF, JSON, or TXT statement.`
+              );
+            }
           }
         }
       }
@@ -553,14 +749,23 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setShowOcrRawText(false);
+    const objectUrl = URL.createObjectURL(file);
+    setOcrPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return objectUrl;
+    });
+    setOcrRawText(null);
     setIsProcessing(true);
     setProcessProgress(25);
     setProcessingStatus(`Running on-device OCR on ${file.name}...`);
-    setSuccessMessage(null);
 
     try {
       const res = await parseReceiptImageFile(file);
       setProcessProgress(100);
+      setOcrRawText(res.rawText || null);
       if (res.ok && res.transaction) {
         setParsedExpenses([res.transaction]);
         setParsedHoldings([]);
@@ -572,7 +777,7 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
         setParsedExpenses([]);
         setParsedHoldings([]);
         setSelectedIds(new Set());
-        setSuccessMessage(
+        setErrorMessage(
           res.errorMessage || `Could not parse ${file.name}. This bill/receipt is not parsable.`
         );
       }
@@ -617,22 +822,25 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
   const handleConfirmImport = () => {
     let count = 0;
 
-    // A. Import Selected Transactions (Debits & Credits categorized & stored in Calendar date-wise)
     if (parsedExpenses.length > 0) {
-      const toImport = parsedExpenses.filter((e) => selectedIds.has(e.id));
-      const USD_INR_RATE = 84.5;
+      const selected = parsedExpenses.filter((e) => selectedIds.has(e.id));
+      const toImport = selected.filter((item) => !item.isSelfTransfer);
 
-      const debits = toImport.filter((item) => item.type !== 'CREDIT');
-      const credits = toImport.filter((item) => item.type === 'CREDIT');
-
-      let attemptedTransactions = 0;
+      const investments = toImport.filter(
+        (item) => item.type === 'INVESTMENT_BUY' || item.type === 'INVESTMENT_SELL' || item.isInvestment
+      );
+      const credits = toImport.filter(
+        (item) => item.type === 'CREDIT' && !item.isInvestment
+      );
+      const debits = toImport.filter(
+        (item) => item.type === 'DEBIT' && !item.isInvestment
+      );
 
       if (debits.length > 0) {
-        attemptedTransactions += debits.length;
         const expensePayloads = debits.map((item) => ({
           title: item.merchant,
           category: item.category,
-          amount: Number((item.amount / USD_INR_RATE).toFixed(2)),
+          amount: convertInrToUsd(item.amount),
           paymentMethod: item.paymentMethod,
           frequency: 'ONE_TIME' as const,
           date: normalizeDateToISO(item.date),
@@ -643,7 +851,6 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
       }
 
       if (credits.length > 0) {
-        attemptedTransactions += credits.length;
         const incomePayloads = credits.map((item) => {
           let incomeCat: IncomeCategory = 'OTHER_INCOME';
           const lowerName = item.merchant.toLowerCase();
@@ -656,33 +863,42 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
           return {
             source: item.merchant,
             category: incomeCat,
-            amount: Number((item.amount / USD_INR_RATE).toFixed(2)),
+            amount: convertInrToUsd(item.amount),
             frequency: 'ONE_TIME' as const,
             date: normalizeDateToISO(item.date),
             account: item.accountRef || 'Bank Account',
-            notes: `Auto-Ingested Inflow (${item.accountRef || 'Bank/UPI'})`,
+            notes: `Auto-Ingested Inflow (${item.accountRef || 'Bank/UPI'})${item.referenceId ? ` | UPI:${item.referenceId}` : ''}`,
           };
         });
         const added = addIncomesBatch(incomePayloads);
         count += added;
       }
 
-      // Store in Calendar date-wise
       const calendarPayloads: Omit<CalendarEvent, 'id'>[] = toImport.map((item) => {
-        const isCredit = item.type === 'CREDIT';
+        const isCredit = item.type === 'CREDIT' && !item.isInvestment;
+        const isInv = item.type === 'INVESTMENT_BUY' || item.type === 'INVESTMENT_SELL' || item.isInvestment;
         return {
           title: item.merchant,
           date: normalizeDateToISO(item.date),
-          type: isCredit ? ('EXPECTED_INCOME' as const) : ('PLANNED_EXPENSE' as const),
-          amount: Number((item.amount / USD_INR_RATE).toFixed(2)),
-          categoryName: isCredit
-            ? 'Bank Credit / Income'
-            : (EXPENSE_CATEGORY_LABELS[item.category] || 'Expense'),
+          type: isInv
+            ? ('PLANNED_INVESTMENT' as const)
+            : isCredit
+              ? ('EXPECTED_INCOME' as const)
+              : ('PLANNED_EXPENSE' as const),
+          amount: convertInrToUsd(item.amount),
+          categoryName: isInv
+            ? 'Investment / SIP'
+            : isCredit
+              ? 'Bank Credit / Income'
+              : (EXPENSE_CATEGORY_LABELS[item.category] || 'Expense'),
           isCompleted: true,
-          notes: `Ingested from ${item.accountRef || 'Statement'} • UPI / Bank Ref`,
+          notes: `Ingested from ${item.accountRef || 'Statement'}${item.referenceId ? ` | UPI:${item.referenceId}` : ''}`,
         };
       });
-      addCalendarEventsBatch(calendarPayloads);
+      const calAdded = addCalendarEventsBatch(calendarPayloads);
+      if (investments.length > 0 && debits.length === 0 && credits.length === 0) {
+        count += calAdded;
+      }
     }
 
     // B. Import Selected Demat Holdings
@@ -766,20 +982,18 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
             <span>Demat & Bank Statements</span>
           </button>
 
-          {/* SMS Tab - Mobile Only */}
-          {isMobile && (
-            <button
-              onClick={() => setActiveTab('sms')}
-              className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-heading font-bold text-xs sm:text-sm transition-all cursor-pointer shrink-0 ${
-                activeTab === 'sms'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <Smartphone className="w-4 h-4" />
-              <span>UPI SMS & Notifications</span>
-            </button>
-          )}
+          {/* SMS Tab - Available on both Mobile and Desktop */}
+          <button
+            onClick={() => setActiveTab('sms')}
+            className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-heading font-bold text-xs sm:text-sm transition-all cursor-pointer shrink-0 ${
+              activeTab === 'sms'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Smartphone className="w-4 h-4" />
+            <span>UPI SMS & Notifications</span>
+          </button>
 
           <button
             onClick={() => setActiveTab('screenshot')}
@@ -804,10 +1018,10 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
                   <UploadCloud className="w-6 h-6 sm:w-7 sm:h-7" />
                 </div>
                 <h4 className="font-heading font-extrabold text-slate-900 text-sm sm:text-base">
-                  Drop Demat CAS PDF or Bank Statement CSV here
+                  Drop Demat CAS PDF, Bank Excel (.xlsx/.xls), or CSV here
                 </h4>
                 <p className="text-[11px] sm:text-xs text-slate-500 max-w-md mx-auto mt-1">
-                  Supports CDSL & NSDL Consolidated Statements, CAMS Mutual Fund statements, and HDFC / SBI / ICICI NetBanking exports.
+                  Supports CDSL, NSDL & CAMS statements, Google Pay / PhonePe PDFs, OFX/QIF/JSON, and HDFC / SBI / ICICI Excel (.xlsx/.xls) & CSV exports.
                 </p>
 
                 {/* Mobile-Safe File Input & Ref Trigger */}
@@ -816,7 +1030,7 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
                   id="statement-file-input"
                   data-testid="statement-file-input"
                   type="file"
-                  accept="text/csv,text/plain,application/pdf,application/vnd.ms-excel,.csv,.txt,.pdf,*/*"
+                  accept="text/csv,text/plain,application/pdf,application/json,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,.txt,.pdf,.xlsx,.xls,.json,.ofx,.qfx,.qif,*/*"
                   onChange={handleFileUpload}
                   className="sr-only"
                 />
@@ -923,8 +1137,8 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: UPI SMS & Notifications (Mobile Only) */}
-          {isMobile && activeTab === 'sms' && (
+          {/* TAB 2: UPI SMS & Notifications */}
+          {activeTab === 'sms' && (
             <div className="space-y-5">
               {/* Native Android Auto-Detection Control Center */}
               <div className="p-4 sm:p-5 rounded-3xl bg-linear-to-br from-indigo-50/90 via-white to-purple-50/70 border border-indigo-200 shadow-xs space-y-3.5">
@@ -1197,6 +1411,39 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
                   </button>
                 </div>
               </div>
+
+              {(ocrPreviewUrl || ocrRawText) && (
+                <div className="p-3.5 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row gap-3 items-start">
+                  {ocrPreviewUrl && (
+                    <img
+                      src={ocrPreviewUrl}
+                      alt="Uploaded receipt preview"
+                      className="w-20 h-20 object-cover rounded-xl border border-slate-200 shrink-0"
+                    />
+                  )}
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-heading font-bold text-slate-800">
+                        Receipt Preview & Extracted Text
+                      </span>
+                      {ocrRawText && (
+                        <button
+                          type="button"
+                          onClick={() => setShowOcrRawText((v) => !v)}
+                          className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                          {showOcrRawText ? 'Hide Raw OCR' : 'View Raw OCR Text'}
+                        </button>
+                      )}
+                    </div>
+                    {showOcrRawText && ocrRawText && (
+                      <pre className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-mono text-slate-600 max-h-32 overflow-y-auto whitespace-pre-wrap">
+                        {ocrRawText}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1223,6 +1470,174 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
                   animate={{ width: `${processProgress}%` }}
                   transition={{ ease: 'easeOut', duration: 0.2 }}
                 />
+              </div>
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {errorMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium text-xs flex items-start justify-between gap-2 shadow-xs"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                aria-label="Dismiss error"
+                className="text-rose-500 hover:text-rose-800 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+
+          {/* Inline PDF Password Prompt (Capacitor/WebView Safe) */}
+          {pdfPasswordPrompt && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-heading font-bold text-xs text-amber-900">
+                    Password Required: {pdfPasswordPrompt.fileName}
+                  </h4>
+                  <p className="text-[11px] text-amber-800 mt-0.5">{pdfPasswordPrompt.reason}</p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={showPdfPassword ? 'text' : 'password'}
+                    value={pdfPasswordInput}
+                    onChange={(e) => setPdfPasswordInput(e.target.value)}
+                    placeholder="Enter PAN (e.g. ABCDE1234F) or DOB"
+                    className="w-full px-3 py-2 pr-9 rounded-xl bg-white border border-amber-300 text-xs font-mono text-slate-900 focus:outline-none focus:border-indigo-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPdfPassword((v) => !v)}
+                    aria-label={showPdfPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showPdfPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const target = pdfPasswordPrompt;
+                      if (!target || !pdfPasswordInput.trim()) return;
+                      const clean = pdfPasswordInput.trim();
+                      setCasPanInput(clean);
+                      await processPdfBuffer(target.buffer.slice(0), target.fileName, clean);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-heading font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>Unlock PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfPasswordPrompt(null)}
+                    className="px-3 py-2 rounded-xl bg-white border border-amber-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Manual CSV / Excel Column Mapper Fallback */}
+          {columnMapperState && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-heading font-bold text-xs text-slate-900">
+                    Map Columns: {columnMapperState.fileName}
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Select which columns correspond to Date, Description, and Debit/Credit amounts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setColumnMapperState(null)}
+                  className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                {(
+                  [
+                    ['dateCol', 'Date Column'],
+                    ['descCol', 'Narration / Merchant'],
+                    ['debitCol', 'Debit / Withdrawal'],
+                    ['creditCol', 'Credit / Deposit'],
+                    ['amountCol', 'Single Amount (optional)'],
+                    ['refCol', 'Ref / UTR (optional)'],
+                  ] as const
+                ).map(([field, label]) => {
+                  const colCount = columnMapperState.previewRows[columnMapperState.mapping.headerRowIndex]?.length || columnMapperState.previewRows[0]?.length || 0;
+                  const headerRow = columnMapperState.previewRows[columnMapperState.mapping.headerRowIndex] || columnMapperState.previewRows[0] || [];
+                  return (
+                    <label key={field} className="block space-y-1">
+                      <span className="text-[10px] font-semibold text-slate-600">{label}</span>
+                      <select
+                        value={columnMapperState.mapping[field]}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setColumnMapperState((prev) =>
+                            prev ? { ...prev, mapping: { ...prev.mapping, [field]: val } } : null
+                          );
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800"
+                      >
+                        <option value={-1}>None</option>
+                        {Array.from({ length: colCount }, (_, idx) => (
+                          <option key={idx} value={idx}>
+                            Col {idx + 1}: {(headerRow[idx] || '').slice(0, 24)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mapped = parseBankStatementCsvWithMapping(
+                      columnMapperState.csvText,
+                      columnMapperState.mapping
+                    );
+                    if (mapped.length > 0) {
+                      setParsedExpenses(mapped);
+                      setParsedHoldings([]);
+                      setSelectedIds(new Set(mapped.filter((m) => !m.isSelfTransfer).map((m) => m.id)));
+                      setErrorMessage(null);
+                      setSuccessMessage(
+                        `Parsed ${mapped.length} transactions using custom column mapping!`
+                      );
+                      setColumnMapperState(null);
+                    } else {
+                      setErrorMessage('No valid transaction rows matched those columns. Try adjusting Date or Amount columns.');
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-heading font-bold text-xs cursor-pointer"
+                >
+                  Apply Column Mapping
+                </button>
               </div>
             </div>
           )}
@@ -1348,68 +1763,169 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
               {/* Table B: Expenses View */}
               {parsedExpenses.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
-                  <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                  <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                     {parsedExpenses.map((item) => {
                       const isSelected = selectedIds.has(item.id);
+                      const isEditing = editingRowId === item.id;
+                      const isCredit = item.type === 'CREDIT' || item.rawText.startsWith('Received from');
                       return (
                         <div
                           key={item.id}
                           onClick={() => toggleSelect(item.id)}
-                          className={`p-3.5 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                          className={`p-3.5 cursor-pointer transition-colors ${
                             isSelected ? 'bg-indigo-50/40' : 'hover:bg-slate-50'
                           }`}
                         >
-                          <div className="flex items-center gap-3">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                            />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-heading font-extrabold text-slate-900 text-xs">
-                                  {item.merchant}
-                                </span>
-                                {item.type === 'CREDIT' || item.rawText.startsWith('Received from') ? (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    INCOME (CREDIT)
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {}}
+                                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-heading font-extrabold text-slate-900 text-xs">
+                                    {item.merchant}
                                   </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                    {item.category}
+                                  {item.isSelfTransfer ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                      TRANSFER
+                                    </span>
+                                  ) : item.isInvestment || item.type === 'INVESTMENT_BUY' || item.type === 'INVESTMENT_SELL' ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                      INVESTMENT
+                                    </span>
+                                  ) : isCredit ? (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      INCOME (CREDIT)
+                                    </span>
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                      {item.category}
+                                    </span>
+                                  )}
+                                  {duplicateItemIds.has(item.id) && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                      ALREADY IN LEDGER
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] text-slate-400 font-mono">
+                                    {item.paymentMethod} • {item.accountRef || 'UPI'}
                                   </span>
-                                )}
-                                {duplicateItemIds.has(item.id) && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                    ALREADY IN LEDGER
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  {item.paymentMethod} • {item.accountRef || 'UPI'}
-                                </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingRowId(isEditing ? null : item.id);
+                                    }}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-600 hover:bg-indigo-100 cursor-pointer"
+                                  >
+                                    {isEditing ? 'Done' : 'Edit'}
+                                  </button>
+                                </div>
+                                <p className="text-[10px] font-mono text-slate-400 line-clamp-1 mt-0.5">
+                                  {item.rawText}
+                                </p>
                               </div>
-                              <p className="text-[10px] font-mono text-slate-400 line-clamp-1 mt-0.5">
-                                {item.rawText}
-                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div
+                                className={`font-mono font-extrabold text-xs ${
+                                  item.isSelfTransfer
+                                    ? 'text-slate-500'
+                                    : isCredit
+                                      ? 'text-emerald-700'
+                                      : 'text-rose-600'
+                                }`}
+                              >
+                                {isCredit ? '+' : '-'}₹
+                                {item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </div>
+                              <div className="text-[10px] text-emerald-600 font-mono font-semibold">
+                                {item.confidence}% Match
+                              </div>
                             </div>
                           </div>
 
-                          <div className="text-right shrink-0">
+                          {isEditing && (
                             <div
-                              className={`font-mono font-extrabold text-xs ${
-                                item.type === 'CREDIT' || item.rawText.startsWith('Received from')
-                                  ? 'text-emerald-700'
-                                  : 'text-rose-600'
-                              }`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-2.5 pt-2.5 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-4 gap-2"
                             >
-                              {item.type === 'CREDIT' || item.rawText.startsWith('Received from') ? '+' : '-'}₹
-                              {item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              <input
+                                type="text"
+                                value={item.merchant}
+                                aria-label="Edit merchant"
+                                onChange={(e) => updateParsedExpense(item.id, { merchant: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-900"
+                              />
+                              <select
+                                value={item.category}
+                                aria-label="Edit category"
+                                onChange={(e) =>
+                                  updateParsedExpense(item.id, { category: e.target.value as ExpenseCategory })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800"
+                              >
+                                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
+                                  <option key={k} value={k}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                value={
+                                  item.isSelfTransfer
+                                    ? 'TRANSFER'
+                                    : item.isInvestment || item.type === 'INVESTMENT_BUY'
+                                      ? 'INVESTMENT_BUY'
+                                      : item.type
+                                }
+                                aria-label="Edit transaction type"
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  if (v === 'TRANSFER') {
+                                    updateParsedExpense(item.id, { isSelfTransfer: true, isInvestment: false });
+                                  } else if (v === 'INVESTMENT_BUY') {
+                                    updateParsedExpense(item.id, {
+                                      type: 'INVESTMENT_BUY',
+                                      isSelfTransfer: false,
+                                      isInvestment: true,
+                                    });
+                                  } else {
+                                    updateParsedExpense(item.id, {
+                                      type: v as 'DEBIT' | 'CREDIT',
+                                      isSelfTransfer: false,
+                                      isInvestment: false,
+                                    });
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800"
+                              >
+                                <option value="DEBIT">Expense (Debit)</option>
+                                <option value="CREDIT">Income (Credit)</option>
+                                <option value="INVESTMENT_BUY">Investment / SIP</option>
+                                <option value="TRANSFER">Self-Transfer (Skip)</option>
+                              </select>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                aria-label="Edit amount"
+                                value={item.amount}
+                                onChange={(e) => {
+                                  const n = parseFloat(e.target.value);
+                                  if (Number.isFinite(n) && n >= 0) {
+                                    updateParsedExpense(item.id, { amount: n });
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-900"
+                              />
                             </div>
-                            <div className="text-[10px] text-emerald-600 font-mono font-semibold">
-                              {item.confidence}% Match
-                            </div>
-                          </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1434,7 +1950,7 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
             onClick={handleConfirmImport}
             className={`px-4 sm:px-6 py-2.5 rounded-xl font-heading font-bold text-xs transition-all flex items-center gap-2 ${
               selectedIds.size > 0
-                ? 'bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700 text-white shadow-md shadow-indigo-600/25 hover:scale-[1.02] cursor-pointer'
+                ? 'bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-700 hover:to-emerald-700 text-white shadow-md shadow-indigo-600/25 hover:scale-[1.02] cursor-pointer'
                 : 'bg-slate-200 text-slate-400 cursor-not-allowed'
             }`}
           >

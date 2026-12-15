@@ -17,6 +17,13 @@ export const CURRENCY_CONFIGS: Record<Currency, { symbol: string; rateFromUSD: n
 };
 
 /**
+ * Converts an INR amount to Quantra's internal USD base using the shared currency config.
+ */
+export function convertInrToUsd(amountINR: number): number {
+  return Number((amountINR / CURRENCY_CONFIGS.INR.rateFromUSD).toFixed(2));
+}
+
+/**
  * Converts a base USD amount to the selected currency and formats it with appropriate symbols
  */
 export function formatCurrency(amountUSD: number, currency: Currency): string {

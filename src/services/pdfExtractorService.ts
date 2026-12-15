@@ -154,3 +154,68 @@ export async function extractTextFromPdfArrayBuffer(
 
   throw lastError;
 }
+
+/**
+ * Fallback for scanned/image-only PDFs that contain no embedded text layer.
+ * Renders up to `maxPages` pages to an offscreen canvas and runs 100% offline Tesseract OCR.
+ */
+export async function extractTextFromScannedPdfWithOcr(
+  buffer: ArrayBuffer,
+  password?: string,
+  onProgress?: (page: number, total: number) => void,
+  maxPages = 10
+): Promise<string> {
+  if (!buffer || buffer.byteLength === 0 || typeof document === 'undefined') {
+    return '';
+  }
+
+  const attemptBytes = new Uint8Array(buffer.slice(0));
+  const docInit: any = {
+    data: attemptBytes,
+    isEvalSupported: false,
+    useWorkerFetch: false,
+    disableFontFace: true,
+  };
+  if (password && password.trim()) {
+    docInit.password = password.trim();
+  }
+
+  const pdfDoc = await pdfjsLib.getDocument(docInit).promise;
+  const pagesToScan = Math.min(pdfDoc.numPages, maxPages);
+
+  const { createWorker } = await import('tesseract.js');
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+  const worker = await createWorker('eng', 1, {
+    workerPath: origin ? `${origin}/tesseract/worker.min.js` : '/tesseract/worker.min.js',
+    corePath: origin
+      ? `${origin}/tesseract/tesseract-core-simd-lstm.wasm.js`
+      : '/tesseract/tesseract-core-simd-lstm.wasm.js',
+    langPath: origin ? `${origin}/tesseract` : '/tesseract',
+  });
+
+  const pagesText: string[] = [];
+  try {
+    for (let pageNum = 1; pageNum <= pagesToScan; pageNum++) {
+      onProgress?.(pageNum, pagesToScan);
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const result = await worker.recognize(canvas);
+      const text = result?.data?.text || '';
+      if (text.trim()) {
+        pagesText.push(text);
+      }
+    }
+  } finally {
+    await worker.terminate();
+  }
+
+  return pagesText.join('\n---PAGE---\n');
+}
