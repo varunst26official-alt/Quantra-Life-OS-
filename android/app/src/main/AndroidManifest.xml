@@ -42,25 +42,7 @@
                 <data android:scheme="com.googleusercontent.apps.121130389984-03e7akhq7al1404lt878bdjd7oqlhj1i" />
             </intent-filter>
 
-            <!-- Android Share Sheet (Share -> Quantra from Messages / GPay / WhatsApp) -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-
         </activity>
-
-        <!-- Play-Protect-Safe On-Device Payment Notification Listener -->
-        <service
-            android:name=".QuantraNotificationListenerService"
-            android:label="Quantra Payment Listener"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
         <!-- Persistent Foreground Timer Service with Live Chronometer & Lock Screen Presence -->
         <service
