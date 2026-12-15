@@ -1349,7 +1349,26 @@ export const SmartIngestionHubModal: React.FC<SmartIngestionHubModalProps> = ({
                   placeholder="e.g. Sent Rs.450.00 from HDFC Bank A/c **1234 to SWIGGY on 29-OCT-24 via UPI Ref 4291823901..."
                   className="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-900 text-xs font-mono focus:outline-none focus:border-indigo-600 focus:bg-white transition-all resize-none shadow-xs"
                 />
-                <div className="mt-2 flex justify-end">
+                <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const clip = await navigator.clipboard?.readText();
+                        if (clip && clip.trim()) {
+                          setRawSmsInput(clip.trim());
+                          setErrorMessage(null);
+                        } else {
+                          setErrorMessage('Clipboard is empty. Copy a bank/UPI SMS first or share it directly to Quantra.');
+                        }
+                      } catch {
+                        setErrorMessage('Clipboard access denied. Paste your SMS text directly into the box above.');
+                      }
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-heading font-bold text-xs transition-all cursor-pointer"
+                  >
+                    Paste from Clipboard
+                  </button>
                   <button
                     onClick={handleParseManualSmsBatch}
                     className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-heading font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
