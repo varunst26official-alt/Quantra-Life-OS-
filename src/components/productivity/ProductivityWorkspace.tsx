@@ -20,7 +20,9 @@ import {
   Check,
   X,
   BrainCircuit,
+  Smartphone,
 } from 'lucide-react';
+import { ScreenTimeMonitorPanel } from '@/components/productivity/ScreenTimeMonitorPanel';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { LifeOSCategory, PriorityLevel } from '@/types/lifeos';
@@ -47,8 +49,8 @@ export const ProductivityWorkspace: React.FC = () => {
 
   const { calendarEvents, debts, policies, currency } = useFinanceStore();
 
-  // Active Sub-Tab: 'TASKS' | 'HABITS' | 'FOCUS_TIMER' | 'CALENDAR'
-  const [subTab, setSubTab] = useState<'TASKS' | 'HABITS' | 'FOCUS_TIMER' | 'CALENDAR'>('TASKS');
+  // Active Sub-Tab: 'TASKS' | 'HABITS' | 'FOCUS_TIMER' | 'CALENDAR' | 'SCREEN_MONITOR'
+  const [subTab, setSubTab] = useState<'TASKS' | 'HABITS' | 'FOCUS_TIMER' | 'CALENDAR' | 'SCREEN_MONITOR'>('TASKS');
 
   // Filter states
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
@@ -449,6 +451,21 @@ export const ProductivityWorkspace: React.FC = () => {
         >
           <CalendarIcon className="w-3.5 h-3.5" />
           <span>Unified Master Calendar</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSubTab('SCREEN_MONITOR');
+            scrollToSection('screen-monitor');
+          }}
+          className={`relative px-3 sm:px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 ${
+            subTab === 'SCREEN_MONITOR'
+              ? 'bg-[#5574d9] text-white shadow-xs'
+              : 'bg-white sm:bg-transparent text-[#6f7c91] hover:text-[#243047] hover:bg-white border border-[#e4e9f1] sm:border-transparent'
+          }`}
+        >
+          <Smartphone className="w-3.5 h-3.5" />
+          <span>Screen Monitor & Rehab</span>
         </button>
       </div>
 
@@ -990,6 +1007,11 @@ export const ProductivityWorkspace: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* ======================================================== */}
+      {/* SUBTAB 5: SCREEN TIME MONITOR & REHAB                    */}
+      {/* ======================================================== */}
+      {subTab === 'SCREEN_MONITOR' && <ScreenTimeMonitorPanel />}
         </motion.div>
       </AnimatePresence>
 

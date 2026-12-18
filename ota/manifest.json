@@ -1,0 +1,9 @@
+{
+  "version": "1.9.0",
+  "minNativeVersion": "1.9.0",
+  "bundleUrl": "https://raw.githubusercontent.com/varunst26official-alt/Quantra-Life-OS-/main/ota/quantra-ota-bundle.zip",
+  "sha256": "7e25d877c4f797c77f58fba2322a559795b0137eac6a224447192a262fa48d7e",
+  "sizeBytes": 3586434,
+  "notes": "Quantra Life OS OTA web bundle update",
+  "publishedAt": "2026-12-18T16:25:38.268Z"
+}

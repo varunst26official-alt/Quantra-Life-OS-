@@ -28,6 +28,7 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { DemoAuthModal } from '@/components/auth/DemoAuthModal';
 import { DemoModeBanner } from '@/components/layout/DemoModeBanner';
 import { AppLaunchSplash } from '@/components/ui/AppLaunchSplash';
+import { OtaUpdateBanner } from '@/components/ui/OtaUpdateBanner';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const FinanceWorkspace = lazy(() =>
@@ -299,6 +300,7 @@ export function App() {
         </div>
       )}
       </div>
+      <OtaUpdateBanner />
     </ErrorBoundary>
   );
 }

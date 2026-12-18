@@ -19,7 +19,15 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PersistentTimerPlugin.class);
         registerPlugin(GoogleDriveAuthPlugin.class);
         registerPlugin(LocalVaultPlugin.class);
+        registerPlugin(ScreenMonitorPlugin.class);
+        registerPlugin(OtaUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Apply active OTA web bundle if verified & present
+        String otaPath = OtaUpdaterPlugin.resolveActiveOtaPath(this);
+        if (otaPath != null && getBridge() != null) {
+            getBridge().setServerBasePath(otaPath);
+        }
 
         // Enable WebView camera capture for in-app Barcode Scanner & Food Photo capture
         if (getBridge() != null && getBridge().getWebView() != null) {

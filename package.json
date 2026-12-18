@@ -9,6 +9,7 @@
     "server": "node --experimental-strip-types server/src/index.ts",
     "server:dev": "node --watch --experimental-strip-types server/src/index.ts",
     "build": "tsc -b && vite build",
+    "ota:build": "node scripts/build-ota-bundle.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
